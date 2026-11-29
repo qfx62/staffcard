@@ -1,6 +1,8 @@
 // Public profile page: Share button + "Leave a vouch".
-import { VOUCH, toast, wireShare } from './shared.mjs?v=5';
+import { VOUCH, animateStats, toast, wireShare, wireTilt } from './shared.mjs?v=6';
 wireShare();
+wireTilt();
+animateStats();
 
 const cta = document.getElementById('vouchCta');
 if (cta) {

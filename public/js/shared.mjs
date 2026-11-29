@@ -364,13 +364,15 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
     </div>
     ${links}
     <div class="bc-foot"><span>${esc(url.replace(/^https?:\/\//, ''))}</span><span>Roles and vouches checked by StaffCard</span></div>
+    <span class="bc-edge" aria-hidden="true"></span><span class="bc-glare" aria-hidden="true"></span>
   </article>`;
 }
 
 /** Wraps the badge with the theme's soft glow behind it. Used by the public page, editor and onboarding. */
 export function renderBadgeBlock(opts) {
   const t = THEMES[cleanAppearance(opts.appearance).theme];
-  return `<div class="badge-wrap" style="--glow:color-mix(in srgb, ${t.via} 55%, transparent)">${renderBadge(opts)}</div>`;
+  // Interactive cards (public profiles) get the 3D tilt + entrance; previews stay still while you edit.
+  return `<div class="badge-wrap"${opts.interactive ? ' data-tilt' : ''} style="--glow:color-mix(in srgb, ${t.via} 55%, transparent)">${renderBadge(opts)}</div>`;
 }
 
 async function copyText(text) {
@@ -428,4 +430,67 @@ export function cleanVouch(input = {}) {
   if (text.length < VOUCH.min) return { error: `Write at least ${VOUCH.min} characters so it's useful to others.` };
   if (text.length > VOUCH.max) return { error: `Keep it under ${VOUCH.max} characters.` };
   return { vouch: { rating, text } };
+}
+
+/* ---------------- card motion (public profiles) ---------------- */
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * 3D tilt that follows the cursor, with eased (spring-like) motion, a glare and foil
+ * that track the pointer, and a shadow that shifts with the tilt. Mouse/trackpad only.
+ */
+export function wireTilt(root = document) {
+  if (reducedMotion() || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  root.querySelectorAll('.badge-wrap[data-tilt]').forEach((wrap) => {
+    const card = wrap.querySelector('.bc');
+    if (!card) return;
+    const MAX_X = 7, MAX_Y = 5; // degrees; tall cards tilt less vertically
+    let tx = 0, ty = 0, x = 0, y = 0, gx = 50, gy = 30, tgx = 50, tgy = 30, raf = 0, over = false;
+    const step = () => {
+      x += (tx - x) * 0.12; y += (ty - y) * 0.12;
+      gx += (tgx - gx) * 0.18; gy += (tgy - gy) * 0.18;
+      card.style.setProperty('--ry', `${x.toFixed(2)}deg`);
+      card.style.setProperty('--rx', `${y.toFixed(2)}deg`);
+      card.style.setProperty('--sx', (-x * 2.2).toFixed(1));
+      card.style.setProperty('--sy', (y * 2.2).toFixed(1));
+      card.style.setProperty('--gx', `${gx.toFixed(1)}%`);
+      card.style.setProperty('--gy', `${gy.toFixed(1)}%`);
+      card.style.setProperty('--ang', `${(Math.atan2(gy - 50, gx - 50) * 180 / Math.PI + 90).toFixed(1)}deg`);
+      const moving = Math.abs(tx - x) > 0.02 || Math.abs(ty - y) > 0.02 || Math.abs(tgx - gx) > 0.1;
+      raf = moving || over ? requestAnimationFrame(step) : 0;
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+    wrap.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      tx = (px - 0.5) * 2 * MAX_X; ty = (0.5 - py) * 2 * MAX_Y;
+      tgx = px * 100; tgy = py * 100;
+      if (!over) { over = true; wrap.classList.add('hovering'); }
+      kick();
+    });
+    wrap.addEventListener('pointerleave', () => {
+      over = false; tx = 0; ty = 0; tgx = 50; tgy = 30;
+      wrap.classList.remove('hovering');
+      kick();
+    });
+  });
+}
+
+/** Counts the overview stats up from zero when the card first appears. */
+export function animateStats(root = document) {
+  if (reducedMotion()) return;
+  root.querySelectorAll('.badge-wrap[data-tilt] .bc-stats b').forEach((el, i) => {
+    const end = parseFloat(el.textContent);
+    if (!end) return;
+    const decimals = el.textContent.includes('.') ? 1 : 0;
+    const start = performance.now() + 450 + i * 120, dur = 900;
+    el.textContent = (0).toFixed(decimals);
+    const tick = (t) => {
+      const k = Math.min(1, Math.max(0, (t - start) / dur));
+      el.textContent = (end * (1 - Math.pow(1 - k, 3))).toFixed(decimals);
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
