@@ -165,7 +165,7 @@ export const VERIFY_STATES = {
 /* ---------------- appearance (stored apart from content) ---------------- */
 
 export const THEMES = {
-  nebula:  { name: 'Nebula',  from: '#8b5cf6', via: '#6d3df5', to: '#2a1470' },
+  nebula:  { name: 'Nebula',  from: '#c4b5fd', via: '#7c4dff', to: '#3b1d9e' },
   aurora:  { name: 'Aurora',  from: '#34d399', via: '#3b82f6', to: '#6d28d9' },
   sunset:  { name: 'Sunset',  from: '#fb923c', via: '#f43f5e', to: '#7e22ce' },
   ocean:   { name: 'Ocean',   from: '#38bdf8', via: '#2563eb', to: '#172554' },

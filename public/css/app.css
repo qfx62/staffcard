@@ -56,7 +56,7 @@ h1.title{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;li
 .pc>*:not(.pc-banner){margin-left:24px;margin-right:24px}
 .pc-banner{position:relative;height:128px;overflow:hidden;background:linear-gradient(125deg,var(--t1) 0%,var(--t2) 48%,var(--t3) 100%)}
 .pc-banner::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.22) 1px,transparent 1.4px) 0 0/14px 14px;-webkit-mask:linear-gradient(90deg,transparent,#000 40%,#000 70%,transparent);mask:linear-gradient(90deg,transparent,#000 40%,#000 70%,transparent)}
-.pc-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(5,4,15,.45))}
+.pc-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(5,4,15,.3))}
 .pc-banner i{position:absolute;border-radius:50%;filter:blur(18px);opacity:.75}
 .pc-banner i:nth-child(1){width:180px;height:180px;right:-30px;top:-70px;background:var(--t1)}
 .pc-banner i:nth-child(2){width:140px;height:140px;left:20%;bottom:-90px;background:#fff;opacity:.18}
