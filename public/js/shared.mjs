@@ -213,7 +213,7 @@ export function renderCard({ profile, verification = {}, vouches = {} }) {
 
     <h2 class="dash-label"><span>Approved vouches</span><span>${approved.length}</span></h2>
     <div class="pc-rating">
-      <span class="pc-score">${rating ? rating.toFixed(1) : '–'}</span>
+      ${rating ? `<span class="pc-score">${rating.toFixed(1)}</span>` : ''}
       <span class="pc-stars" aria-hidden="true">${rating ? '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating)) : '☆☆☆☆☆'}</span>
       <span class="pc-count">${approved.length} approved vouch${approved.length === 1 ? '' : 'es'}</span>
     </div>

@@ -523,7 +523,9 @@ if (res && res.ok) {
 } else {
   // No backend (static preview, e.g. GitHub Pages): run the flow without saving.
   demo = true;
+  config = { mode: 'path', origin: new URL('../', location.href).href };
   $('demoNote').hidden = false; $('signout').hidden = true;
+  $('keepEditing').href = '../'; $('keepEditing').textContent = 'Back to homepage';
   form.elements.displayName.value = 'nova';
   form.elements.handle.value = 'nova'; checkHandle();
 }
