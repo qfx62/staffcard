@@ -11,6 +11,8 @@ globalThis.__staffcardTestStore = {
   async getWithMetadata(k) { return mem.has(k) ? mem.get(k) : null; },
   async set(k, data, { metadata, onlyIfNew } = {}) { if (onlyIfNew && mem.has(k)) return { modified: false }; mem.set(k, { data, metadata }); return { modified: true }; },
   async setJSON(k, v, opts = {}) { return this.set(k, JSON.stringify(v), opts); },
+  async delete(k) { mem.delete(k); },
+  async list(prefix) { return [...mem.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, value: JSON.parse(v.data) })); },
 };
 process.env.SESSION_SECRET = 'test-secret-'.padEnd(48, 'x');
 
@@ -199,4 +201,71 @@ test('avatar upload accepts real images only and bumps the version', async () =>
   assert.equal((await avatar(req('/api/avatar', { method: 'POST', id: A, body: html }), { params: {} })).status, 415);
   const got = await avatar(req(`/api/avatar/${A}`), { params: { id: A } });
   assert.equal(got.headers.get('content-type'), 'image/png');
+});
+
+test('roles go to review, staff decide, edits re-open review', async () => {
+  const admin = (await import('../server/admin.mjs')).default;
+  const R = '666666666666666666', STAFF = '777777777777777777';
+  process.env.STAFF_DISCORD_IDS = STAFF;
+  seedUser(R, 'roley'); seedUser(STAFF, 'boss');
+  const base = { intent: 'staff', specialties: ['Moderation'], availability: 'open', displayName: 'Roley', handle: 'roley',
+    role: { server: 'Emberfall SMP', role: 'Admin', start: '2026-06', end: '' } };
+  const me = await (await account(req('/api/onboarding', { method: 'POST', id: R, body: base }))).json();
+  const roleId = me.content.roles[0].id;
+  assert.equal(me.verification.roles[roleId], 'in_review', 'new role is in review straight away');
+
+  assert.equal((await admin(req('/api/admin/queue', { id: R }))).status, 403, 'members cannot see the queue');
+  const q = await (await admin(req('/api/admin/queue', { id: STAFF }))).json();
+  const item = q.roles.find((r) => r.ownerId === R);
+  assert.ok(item && item.server === 'Emberfall SMP');
+
+  assert.equal((await admin(req('/api/admin/review', { method: 'POST', id: R, body: { key: item.key, decision: 'approve' } }))).status, 403);
+  assert.equal((await admin(req('/api/admin/review', { method: 'POST', id: STAFF, body: { key: item.key, decision: 'approve' } }))).status, 200);
+  assert.equal((await admin(req('/api/admin/review', { method: 'POST', id: STAFF, body: { key: item.key, decision: 'approve' } }))).status, 409, 'already handled');
+
+  let cur = await (await account(req('/api/me', { id: R }))).json();
+  assert.equal(cur.verification.roles[roleId], 'verified');
+  // saving without changing the role keeps it verified
+  cur = await (await account(req('/api/profile', { method: 'PUT', id: R, body: { content: { ...cur.content, bio: 'hello there' } } }))).json();
+  assert.equal(cur.verification.roles[roleId], 'verified');
+  // editing the role sends it back to review
+  const edited = { ...cur.content, roles: [{ ...cur.content.roles[0], role: 'Owner' }] };
+  cur = await (await account(req('/api/profile', { method: 'PUT', id: R, body: { content: edited } }))).json();
+  assert.equal(cur.verification.roles[roleId], 'in_review', 'edited role loses its badge until re-checked');
+  // a member can't sneak verification in through the content API
+  cur = await (await account(req('/api/profile', { method: 'PUT', id: R, body: { content: edited, verification: { roles: { [roleId]: 'verified' } } } }))).json();
+  assert.equal(cur.verification.roles[roleId], 'in_review');
+});
+
+test('vouching: sign-in, no self vouch, one per card, review before it counts', async () => {
+  const vouch = (await import('../server/vouch.mjs')).default;
+  const admin = (await import('../server/admin.mjs')).default;
+  const T = '881111111111111111', A = '882222222222222222', STAFF = '777777777777777777';
+  process.env.STAFF_DISCORD_IDS = STAFF;
+  seedUser(T, 'target'); seedUser(A, 'author');
+  await account(req('/api/onboarding', { method: 'POST', id: T, body: { intent: 'staff', specialties: ['Events'], availability: 'open', displayName: 'Tara', handle: 'tara', role: null } }));
+  const good = { handle: 'tara', rating: 5, text: 'Ran our whole summer event and kept every channel calm.' };
+
+  assert.equal((await vouch(req('/api/vouch', { method: 'POST', id: A, body: good }))).status, 404, 'drafts cannot be vouched for');
+  await account(req('/api/profile', { method: 'POST', id: T, body: { action: 'publish' } }));
+
+  assert.equal((await vouch(req('/api/vouch', { method: 'POST', body: good }))).status, 401, 'must be signed in');
+  assert.equal((await vouch(req('/api/vouch', { method: 'POST', id: T, body: good }))).status, 403, 'no self vouch');
+  assert.equal((await vouch(req('/api/vouch', { method: 'POST', id: A, body: { ...good, text: 'too short' } }))).status, 422);
+  assert.equal((await vouch(req('/api/vouch', { method: 'POST', id: A, body: { ...good, rating: 9 } }))).status, 422);
+  assert.equal((await vouch(req('/api/vouch', { method: 'POST', id: A, body: good, origin: 'https://evil.example' }))).status, 403);
+  assert.equal((await vouch(req('/api/vouch', { method: 'POST', id: A, body: good }))).status, 200);
+  assert.equal((await vouch(req('/api/vouch', { method: 'POST', id: A, body: good }))).status, 409, 'one per card');
+  assert.equal((await (await vouch(req('/api/vouch?handle=tara', { id: A }))).json()).reason, 'already');
+
+  let html = await (await page(req('/u/tara'), { params: { handle: 'tara' } })).text();
+  assert.ok(!html.includes('Ran our whole summer event'), 'pending vouch is not public');
+
+  const q = await (await admin(req('/api/admin/queue', { id: STAFF }))).json();
+  const item = q.vouches.find((v) => v.targetId === T);
+  assert.equal(item.rating, 5);
+  await admin(req('/api/admin/review', { method: 'POST', id: STAFF, body: { key: item.key, decision: 'approve' } }));
+  html = await (await page(req('/u/tara'), { params: { handle: 'tara' } })).text();
+  assert.ok(html.includes('Ran our whole summer event'), 'approved vouch shows');
+  assert.ok(html.includes('5.0'), 'rating appears');
 });

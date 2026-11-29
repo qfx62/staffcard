@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review queue · StaffCard</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05040f">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=5">
+<style>
+.adm{max-width:960px;margin:0 auto;padding:8px 24px 80px}
+.adm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+.tabs{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--line-strong)}
+.tabs button{border:0;background:none;color:var(--muted);font-weight:600;font-size:14px;padding:8px 16px;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:linear-gradient(180deg,#8f6bff,var(--accent-2));color:#fff}
+.tabs b{margin-left:6px;font-size:12px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.14)}
+.q{display:grid;gap:12px}
+.qi{display:grid;grid-template-columns:40px 1fr;gap:14px;padding:18px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);transition:opacity .35s,transform .35s}
+.qi.gone{opacity:0;transform:translateX(30px)}
+.qi-ico{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;color:var(--accent-hi);border:1px solid rgba(167,139,250,.25);background:rgba(139,92,246,.08)}
+.qi-ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.qi h3{font-size:16px;font-weight:700;line-height:1.35}
+.qi .who{font-size:13.5px;color:var(--muted);margin-top:3px}
+.qi .who a{color:var(--accent-hi);border-bottom:1px solid rgba(201,184,255,.3)}
+.qi .detail{font-size:14px;color:#d4cff0;margin-top:10px;line-height:1.55;overflow-wrap:anywhere}
+.qi blockquote{font-size:14.5px;color:#e6e0fb;margin-top:10px;line-height:1.6;padding:12px 14px;border-left:3px solid var(--accent-2);background:rgba(255,255,255,.03);border-radius:0 10px 10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.qi .meta{font-size:12.5px;color:var(--muted-2);margin-top:8px}
+.qi .act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.qi .act input{flex:1;min-width:180px;background:rgba(5,4,15,.55);border:1px solid var(--line-strong);border-radius:10px;padding:8px 11px;font-size:13.5px;color:var(--ink)}
+.btn-ok{color:#06281b;background:var(--ok)} .btn-ok:hover{filter:brightness(1.08)}
+.btn-no{color:#ffc3cb;background:rgba(255,138,154,.08);border-color:rgba(255,138,154,.35)}
+.state{text-align:center;padding:60px 20px;color:var(--muted);border:1px dashed var(--line-strong);border-radius:18px}
+.state b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.state .btn{margin-top:16px}
+@media (max-width:560px){.adm{padding:4px 16px 60px}.qi{grid-template-columns:1fr}.qi-ico{display:none}}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+  <div class="nav-right"><a class="link-btn" href="/edit/">My card</a><a class="link-btn" href="/api/auth/logout">Sign out</a></div>
+</nav>
+<main class="adm">
+  <div class="adm-head">
+    <div><span class="eyebrow">Staff only</span><h1 class="title">Review queue</h1><p class="lead">Approve roles you've confirmed with the server, and vouches that look genuine.</p></div>
+    <div class="tabs" role="tablist" aria-label="Queue">
+      <button role="tab" aria-selected="true" data-tab="roles">Roles<b id="nRoles">0</b></button>
+      <button role="tab" aria-selected="false" data-tab="vouches">Vouches<b id="nVouches">0</b></button>
+    </div>
+  </div>
+  <div class="q" id="list" aria-live="polite"><p class="state">Loading…</p></div>
+</main>
+
+<script type="module">
+import { esc, toast } from '/js/shared.mjs?v=5';
+const $ = (id) => document.getElementById(id);
+const ICON = {
+  role: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
+  vouch: '<svg viewBox="0 0 24 24"><path d="M7 11H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4-4 4.5M17 11h-3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4-4 4.5"/></svg>',
+};
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const month = (m) => (/^\d{4}-\d{2}$/.test(m || '') ? `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}` : '');
+const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
+let data = { roles: [], vouches: [] }, tab = 'roles';
+
+const state = (title, text, extra = '') => `<div class="state"><b>${title}</b>${text}${extra}</div>`;
+
+function render() {
+  $('nRoles').textContent = data.roles.length; $('nVouches').textContent = data.vouches.length;
+  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  const items = data[tab];
+  if (!items.length) { $('list').innerHTML = state('All caught up', tab === 'roles' ? 'No roles are waiting for verification.' : 'No vouches are waiting for review.'); return; }
+  $('list').innerHTML = items.map((i) => tab === 'roles' ? `
+    <article class="qi" data-key="${esc(i.key)}">
+      <span class="qi-ico">${ICON.role}</span>
+      <div>
+        <h3>${esc(i.role)} at ${esc(i.server)}</h3>
+        <p class="who">${esc(i.displayName)}${i.handle ? ` · <a href="${esc(i.url)}" target="_blank" rel="noopener">@${esc(i.handle)}</a>` : ''}</p>
+        <p class="detail">${esc([month(i.start), i.end ? month(i.end) : 'Present'].filter(Boolean).join(' – '))}${i.members ? ` · ${Number(i.members).toLocaleString()} members` : ''}</p>
+        ${i.summary ? `<p class="detail">${esc(i.summary)}</p>` : ''}
+        <p class="meta">Submitted ${ago(i.submittedAt)}. Confirm with the server's owner or staff list before approving.</p>
+        <div class="act"><input placeholder="Note (optional, saved with the decision)" maxlength="300" aria-label="Note">
+          <button class="btn btn-sm btn-no" data-d="reject">Reject</button><button class="btn btn-sm btn-ok" data-d="approve">Verify role</button></div>
+      </div>
+    </article>` : `
+    <article class="qi" data-key="${esc(i.key)}">
+      <span class="qi-ico">${ICON.vouch}</span>
+      <div>
+        <h3>${esc(i.authorName)} → ${esc(i.targetName)} <span style="color:var(--warn);letter-spacing:2px">${'★'.repeat(i.rating)}<span style="color:rgba(255,255,255,.18)">${'★'.repeat(5 - i.rating)}</span></span></h3>
+        <p class="who">${i.authorHandle ? `by <a href="/u/${esc(i.authorHandle)}" target="_blank" rel="noopener">@${esc(i.authorHandle)}</a> · ` : 'by a member without a public card · '}for <a href="${esc(i.url)}" target="_blank" rel="noopener">@${esc(i.targetHandle)}</a></p>
+        <blockquote>${esc(i.text)}</blockquote>
+        <p class="meta">Sent ${ago(i.createdAt)}.</p>
+        <div class="act"><input placeholder="Note (optional)" maxlength="300" aria-label="Note">
+          <button class="btn btn-sm btn-no" data-d="reject">Reject</button><button class="btn btn-sm btn-ok" data-d="approve">Approve vouch</button></div>
+      </div>
+    </article>`).join('');
+}
+
+$('list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-d]'); if (!b) return;
+  const card = b.closest('.qi'), key = card.dataset.key;
+  card.querySelectorAll('button').forEach((x) => x.classList.add('busy'));
+  const r = await fetch('/api/admin/review', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ key, decision: b.dataset.d, note: card.querySelector('input').value }) });
+  const res = await r.json().catch(() => ({}));
+  if (!r.ok && r.status !== 409) { toast(res.error || 'Could not save that decision.'); card.querySelectorAll('button').forEach((x) => x.classList.remove('busy')); return; }
+  toast(r.ok ? (b.dataset.d === 'approve' ? 'Approved' : 'Rejected') : res.error);
+  card.classList.add('gone');
+  setTimeout(() => { data[tab] = data[tab].filter((i) => i.key !== key); render(); }, 300);
+});
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; render(); }));
+
+const r = await fetch('/api/admin/queue', { credentials: 'same-origin' }).catch(() => null);
+if (!r || r.status === 401) $('list').innerHTML = state('Sign in to review', 'Use the Discord account that is listed as StaffCard staff.', '<br><a class="btn btn-primary" href="/api/auth/login?next=/admin/">Sign in with Discord</a>');
+else if (r.status === 403) $('list').innerHTML = state('Staff only', 'Your account is not on the StaffCard staff list.');
+else if (!r.ok) $('list').innerHTML = state('Could not load the queue', 'Please refresh and try again.');
+else { data = await r.json(); tab = data.roles.length || !data.vouches.length ? 'roles' : 'vouches'; render(); }
+</script>
+</body>
+</html>

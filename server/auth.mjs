@@ -6,6 +6,9 @@ import { emptyContent } from '../public/js/shared.mjs';
 import { clearSessionCookie, cookie, env, randomToken, readCookie, redirect, sessionCookie, siteConfig, store } from './server.mjs';
 
 const STATE = 'sc_oauth';
+const NEXT = 'sc_next';
+// Where people may be sent back to after signing in (never an outside site).
+const safeNext = (v) => (/^\/(u\/[a-z0-9-]{3,32}|admin\/|edit\/)$/.test(v || '') ? v : null);
 const callbackUrl = (req) => `${siteConfig(req).origin}/api/auth/callback`;
 const back = (reason) => redirect(`/signup?error=${encodeURIComponent(reason)}`);
 
@@ -26,7 +29,8 @@ export default async (req, context) => {
       state,
       prompt: 'none',
     }).toString();
-    return redirect(url.toString(), [cookie(STATE, state, { maxAge: 600 })]);
+    const next = safeNext(new URL(req.url).searchParams.get('next'));
+    return redirect(url.toString(), [cookie(STATE, state, { maxAge: 600 }), cookie(NEXT, next ? encodeURIComponent(next) : '', { maxAge: next ? 600 : 0 })]);
   }
 
   if (action === 'callback') {
@@ -72,7 +76,9 @@ export default async (req, context) => {
       await s.setJSON(`appearance/${d.id}`, { layoutVersion: 1 }, { onlyIfNew: true });
     }
     // First time (or setup never finished): onboarding builds the first draft.
-    return redirect(user.handle ? '/edit/' : '/welcome/', [clearState, sessionCookie(d.id)]);
+    let next = null;
+    try { next = safeNext(decodeURIComponent(readCookie(req, NEXT) || '')); } catch {}
+    return redirect(next || (user.handle ? '/edit/' : '/welcome/'), [clearState, cookie(NEXT, '', { maxAge: 0 }), sessionCookie(d.id)]);
   }
 
   return new Response('Not found', { status: 404 });

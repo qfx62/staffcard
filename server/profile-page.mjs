@@ -31,7 +31,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
-<script type="module">import { wireShare } from '/js/shared.mjs?v=4'; wireShare();</script>
+<script type="module" src="/js/profile.mjs?v=5"></script>
 </body>
 </html>`, {
     status,
@@ -42,6 +42,26 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
       'referrer-policy': 'strict-origin-when-cross-origin',
     },
   });
+
+// "Leave a vouch" panel + form. State (signed in, own card, already vouched) is filled in by the page script.
+const vouchSection = (h, name) => `
+<section class="vouch-cta" id="vouchCta" data-handle="${esc(h)}">
+  <div><b>Worked with ${esc(name)}?</b><span id="vouchMsg">Leave a vouch. StaffCard reviews every vouch before it counts.</span></div>
+  <a class="btn btn-primary" id="vouchBtn" href="/api/auth/login?next=${encodeURIComponent('/u/' + h)}">Leave a vouch</a>
+</section>
+<dialog class="vdlg" id="vouchDlg" aria-labelledby="vdTitle">
+  <form id="vouchForm" novalidate>
+    <h2 id="vdTitle">Vouch for ${esc(name)}</h2>
+    <p class="vd-sub">Be specific: what did they do, and how was it working with them? Our team reviews it before it appears on the card.</p>
+    <fieldset class="vd-stars"><legend>Rating</legend>
+      ${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="r${n}" value="${n}"><label for="r${n}" title="${n} star${n > 1 ? 's' : ''}">★<span class="sr">${n} star${n > 1 ? 's' : ''}</span></label>`).join('')}
+    </fieldset>
+    <label class="field"><span>Your vouch <small id="vdCount">0/500</small></span>
+      <textarea class="textarea" name="text" maxlength="500" placeholder="Handled our reports for 6 months, always fair and quick to respond…"></textarea></label>
+    <p class="alert" id="vdErr" hidden></p>
+    <div class="vd-actions"><button type="button" class="btn btn-ghost" id="vdCancel">Cancel</button><button type="submit" class="btn btn-primary" id="vdSend">Send vouch</button></div>
+  </form>
+</dialog>`;
 
 const notFound = () => shell({
   title: 'Profile not found · StaffCard',
@@ -88,6 +108,6 @@ export default async (req, context) => {
       appearance: acc.appearance,
       verification: acc.verification,
       vouches: acc.vouches,
-    }),
+    }) + vouchSection(h, c.displayName),
   });
 };

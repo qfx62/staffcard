@@ -6,6 +6,7 @@
 //   POST /api/profile {action}      publish | unpublish
 import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboardingContent } from '../public/js/shared.mjs';
 import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, store, urlFor } from './server.mjs';
+import { syncRoles } from './review.mjs';
 
 async function readJson(req) {
   if (+(req.headers.get('content-length') || 0) > 64_000) return null;
@@ -82,7 +83,8 @@ export default async (req) => {
     await s.setJSON(`content/${id}`, content);
     await s.setJSON(`appearance/${id}`, appearance);
     await s.setJSON(`users/${id}`, user);
-    return json(accountView({ ...acc, user, content, appearance }, req));
+    const verification = await syncRoles({ ...acc, user }, content);
+    return json(accountView({ ...acc, user, content, appearance, verification }, req));
   }
 
   /* ---- /api/profile ---- */
@@ -100,7 +102,8 @@ export default async (req) => {
       const appearance = body.appearance ? cleanAppearance({ ...acc.appearance, ...body.appearance }) : acc.appearance;
       await s.setJSON(`content/${id}`, content);
       if (body.appearance) await s.setJSON(`appearance/${id}`, appearance);
-      return json(accountView({ ...acc, content, appearance }, req));
+      const verification = await syncRoles(acc, content);
+      return json(accountView({ ...acc, content, appearance, verification }, req));
     }
     if (method === 'POST') {
       const body = await readJson(req);

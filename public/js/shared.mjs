@@ -407,3 +407,16 @@ export function wireShare(root = document) {
     }
   });
 }
+
+/* ---------------- vouches ---------------- */
+export const VOUCH = { min: 20, max: 500, perDay: 5 };
+
+/** Validates a vouch someone writes about another member. Returns { vouch, error }. */
+export function cleanVouch(input = {}) {
+  const rating = Number(input.rating);
+  const text = String(input.text ?? '').replace(/\r\n/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { error: 'Pick a rating from 1 to 5 stars.' };
+  if (text.length < VOUCH.min) return { error: `Write at least ${VOUCH.min} characters so it's useful to others.` };
+  if (text.length > VOUCH.max) return { error: `Keep it under ${VOUCH.max} characters.` };
+  return { vouch: { rating, text } };
+}

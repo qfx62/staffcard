@@ -22,6 +22,7 @@ function fakeD1() {
           return Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v instanceof Uint8Array ? [...v] : v]));
         },
         async run() { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+        async all() { return { results: db.prepare(sql).all(...args) }; },
       };
       return st;
     },
@@ -45,4 +46,9 @@ test('D1 store: JSON, upserts, atomic onlyIfNew, binary avatars', async () => {
   const got = await s.getWithMetadata('avatars/1', { type: 'arrayBuffer' });
   assert.deepEqual([...new Uint8Array(got.data)], [...new Uint8Array(bytes)]);
   assert.equal(got.metadata.type, 'image/webp');
+
+  await s.setJSON('queue/role/a', { n: 1 }); await s.setJSON('queue/vouch/b', { n: 2 }); await s.setJSON('queuex/c', { n: 3 });
+  assert.deepEqual((await s.list('queue/')).map((r) => r.key).sort(), ['queue/role/a', 'queue/vouch/b'], 'prefix listing');
+  await s.delete('queue/role/a');
+  assert.equal(await s.get('queue/role/a'), null);
 });

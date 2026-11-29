@@ -42,5 +42,14 @@ export function d1Store(db) {
     async setJSON(key, value, opts = {}) {
       return this.set(key, JSON.stringify(value), opts);
     },
+    async delete(key) {
+      await db.prepare('DELETE FROM kv WHERE key = ?1').bind(key).run();
+    },
+    /** All entries under a prefix, oldest first. Values decoded as JSON. */
+    async list(prefix, { limit = 200 } = {}) {
+      const res = await db.prepare("SELECT key, value FROM kv WHERE key >= ?1 AND key < ?2 ORDER BY updated_at ASC LIMIT ?3")
+        .bind(prefix, prefix + String.fromCharCode(0xffff), limit).all();
+      return (res?.results || []).map((r) => ({ key: r.key, value: decode(r.value, 'json') }));
+    },
   };
 }
