@@ -14,7 +14,7 @@ export function isStaff(discordId) {
 }
 
 // A role's "signature": if any of these change, an earlier decision no longer applies.
-const roleSig = (r) => [r.server, r.role, r.start].map((x) => String(x || '').trim().toLowerCase()).join('|');
+export const roleSig = (r) => [r.server, r.role, r.start].map((x) => String(x || '').trim().toLowerCase()).join('|');
 
 /**
  * Called after a member saves content. New or edited roles go to "in review" and into the queue;

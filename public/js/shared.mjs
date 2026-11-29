@@ -211,7 +211,9 @@ export function renderCard({ profile, appearance = {}, verification = {}, vouche
   const c = profile.content || emptyContent();
   const a = cleanAppearance(appearance);
   const roleStates = verification.roles || {};
-  const approved = Array.isArray(vouches.approved) ? vouches.approved : [];
+  const allVouches = Array.isArray(vouches.approved) ? vouches.approved : [];
+  // Imported (legacy) vouches are shown but never count towards the rating or the approved total.
+  const approved = allVouches.filter((v) => !v.imported);
   const verifiedCount = c.roles.filter((r) => roleStates[r.id] === 'verified').length;
   const av = AVAILABILITY[c.availability] || AVAILABILITY.open;
   const rating = approved.length ? approved.reduce((s, v) => s + (+v.rating || 0), 0) / approved.length : null;
@@ -295,7 +297,9 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
   const c = profile.content || emptyContent();
   const a = cleanAppearance(appearance);
   const states = verification.roles || {};
-  const approved = Array.isArray(vouches.approved) ? vouches.approved : [];
+  const allVouches = Array.isArray(vouches.approved) ? vouches.approved : [];
+  // Imported (legacy) vouches are shown but never count towards the rating or the approved total.
+  const approved = allVouches.filter((v) => !v.imported);
   const verified = c.roles.filter((r) => states[r.id] === 'verified').length;
   const av = AVAILABILITY[c.availability] || AVAILABILITY.open;
   const rating = approved.length ? approved.reduce((s, v) => s + (+v.rating || 0), 0) / approved.length : null;
@@ -318,10 +322,10 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
     </li>`;
   }).join('')}</ul>${more(c.roles.length - ROLE_LIMIT, c.roles.length - ROLE_LIMIT === 1 ? 'role' : 'roles')}` : `<p class="bc-empty">No roles yet. Roles you add appear here and show <b>Verified</b> once StaffCard confirms them with the server.</p>`;
 
-  const shownVouches = approved.slice(0, interactive ? 12 : 4);
-  const vouchList = approved.length ? `<ul class="bc-list">${shownVouches.map((v, i) => `<li class="bc-item${i >= VOUCH_LIMIT ? ' bc-extra' : ''}">
+  const shownVouches = [...approved, ...allVouches.filter((v) => v.imported)].slice(0, interactive ? 12 : 4);
+  const vouchList = shownVouches.length ? `<ul class="bc-list">${shownVouches.map((v, i) => `<li class="bc-item${i >= VOUCH_LIMIT ? ' bc-extra' : ''}">
       <span class="bc-item-ico">${icon('vouch')}</span>
-      <div class="bc-item-main"><p class="bc-quote">${esc(v.text)}</p><span>${esc(v.author)} ${stars(Math.max(0, Math.min(5, Math.round(+v.rating))))}</span></div>
+      <div class="bc-item-main"><p class="bc-quote">${esc(v.text)}</p><span>${esc(v.author)} ${stars(Math.max(0, Math.min(5, Math.round(+v.rating))))}${v.imported ? ' <em class="bc-tag" title="Imported from RYCP. Not counted in the rating.">Imported</em>' : ''}</span></div>
     </li>`).join('')}</ul>${more(shownVouches.length - VOUCH_LIMIT, shownVouches.length - VOUCH_LIMIT === 1 ? 'vouch' : 'vouches')}` : `<p class="bc-empty">No approved vouches yet. People you've worked with can vouch for you, and each vouch is reviewed before it counts.</p>`;
 
   const links = c.links.length ? `<footer class="bc-links">${c.links.map((l) => {
