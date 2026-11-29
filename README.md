@@ -2,6 +2,7 @@
 
 StaffCard is a verified staff CV for Discord. You get one link that proves your staff experience.
 
+- **Live site:** https://staffcard.pages.dev
 - **Design preview (static):** https://qfx62.github.io/staffcard/
 - **Build plan:** [BUILD-PLAN.md](BUILD-PLAN.md)
 
@@ -66,7 +67,7 @@ The 5 onboarding steps:
 
    Generate a `SESSION_SECRET` with:
    ```powershell
-   [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))
+   $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
    ```
 
 5. In the Discord Developer Portal, open your app, go to **OAuth2 → Redirects**, and add:

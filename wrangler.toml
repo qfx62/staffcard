@@ -8,7 +8,7 @@ compatibility_flags = ["nodejs_compat"]
 binding = "DB"
 database_name = "staffcard"
 # Filled in after `npx wrangler d1 create staffcard`.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "b34a134a-a066-4937-b8d7-413813719406"
 
 # Secrets are never stored here. Set them with:
 #   npx wrangler pages secret put DISCORD_CLIENT_ID
