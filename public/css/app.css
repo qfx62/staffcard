@@ -327,3 +327,45 @@ h1.title{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;li
 .vd-stars label:hover{transform:scale(1.12)}
 .vd-stars input:focus-visible+label{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .vd-actions{display:flex;justify-content:flex-end;gap:10px}
+
+/* ---------- date picker (js/datepicker.mjs) ---------- */
+.dp-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;cursor:pointer;color:var(--ink)}
+.dp-trigger.empty .dp-label{color:var(--muted-2)}
+.dp-trigger svg{width:17px;height:17px;flex:none;fill:none;stroke:var(--accent-hi);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.dp-trigger[aria-expanded="true"]{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,92,246,.2)}
+.dp-trigger:disabled{opacity:.45;cursor:not-allowed}
+.dp-pop{position:fixed;z-index:120;width:330px;padding:16px 18px 14px;border-radius:28px;color:#fff;overflow:hidden;
+  background:radial-gradient(90% 55% at 50% -8%,rgba(124,77,255,.42),transparent 60%),linear-gradient(180deg,#25232b,#1c1b20 60%);
+  border:1px solid rgba(255,255,255,.07);box-shadow:0 40px 80px -24px rgba(0,0,0,.9),0 0 0 1px rgba(0,0,0,.4);
+  opacity:0;transform:translateY(6px) scale(.98);transition:opacity .18s ease,transform .22s cubic-bezier(.22,.7,.2,1)}
+.dp-pop.show{opacity:1;transform:none}
+.dp-pop::before{content:"";position:absolute;left:32%;right:32%;top:0;height:4px;border-radius:0 0 4px 4px;background:#7b4dff;box-shadow:0 0 18px 2px rgba(123,77,255,.7)}
+.dp-pop::after{content:"";position:absolute;left:50%;top:0;width:120px;height:42px;margin-left:-60px;border-radius:0 0 60px 60px;background:rgba(0,0,0,.16);pointer-events:none}
+.dp-pop.sheet{left:50%!important;top:auto!important;bottom:14px;width:min(360px,calc(100vw - 24px));transform:translate(-50%,10px)}
+.dp-pop.sheet.show{transform:translate(-50%,0)}
+.dp-head{position:relative;z-index:1;display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:8px;margin-bottom:14px}
+.dp-nav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:transparent;border:1px solid rgba(255,255,255,.1);color:#fff;cursor:pointer;transition:background .15s,border-color .15s}
+.dp-nav:hover:not(:disabled){background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.2)}
+.dp-nav:disabled{opacity:.25;cursor:default}
+.dp-nav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dp-title{justify-self:center;background:none;border:0;color:#fff;font:700 18px var(--font);letter-spacing:-.01em;padding:6px 12px;border-radius:10px;cursor:pointer}
+.dp-title:hover{background:rgba(255,255,255,.06)}
+.dp-week{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:6px}
+.dp-week span{text-align:center;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.38)}
+.dp-grid{display:grid;gap:4px}
+.dp-grid-7{grid-template-columns:repeat(7,1fr)}
+.dp-grid-3{grid-template-columns:repeat(3,1fr);gap:8px}
+.dp-cell{display:grid;place-items:center;height:38px;border-radius:50%;border:0;background:none;color:#fff;font:500 15px var(--font);cursor:pointer;transition:background .15s,transform .15s}
+.dp-cell:hover:not(:disabled):not(.sel){background:rgba(255,255,255,.07)}
+.dp-cell.out{color:rgba(255,255,255,.2);cursor:default}
+.dp-cell:disabled{color:rgba(255,255,255,.2);cursor:not-allowed}
+.dp-cell.today:not(.sel){box-shadow:inset 0 0 0 1px rgba(196,181,253,.4)}
+.dp-cell.sel{background:#7b4dff;font-weight:700;box-shadow:0 10px 22px -6px rgba(123,77,255,.85)}
+.dp-cell.dp-wide{height:44px;border-radius:14px;font-size:14.5px;background:rgba(255,255,255,.03)}
+.dp-cell:focus-visible{outline:2px solid var(--accent-hi);outline-offset:2px}
+.dp-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)}
+.dp-link{background:none;border:0;color:rgba(255,255,255,.55);font:600 13px var(--font);cursor:pointer;padding:6px 8px;border-radius:8px}
+.dp-link:hover{color:#fff;background:rgba(255,255,255,.06)}
+.dp-link.strong{color:#c9b8ff}
+.dp-hint{font-size:12px;color:rgba(255,255,255,.38)}
+@media (prefers-reduced-motion:reduce){.dp-pop{transition:none}}

@@ -62,7 +62,7 @@ const ICON = {
   vouch: '<svg viewBox="0 0 24 24"><path d="M7 11H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4-4 4.5M17 11h-3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4-4 4.5"/></svg>',
 };
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const month = (m) => (/^\d{4}-\d{2}$/.test(m || '') ? `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}` : '');
+const month = (m) => (/^\d{4}-\d{2}(-\d{2})?$/.test(m || '') ? `${m.length > 7 ? `${+m.slice(8)} ` : ''}${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}` : '');
 const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 let data = { roles: [], vouches: [] }, tab = 'roles';
 

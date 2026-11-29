@@ -62,7 +62,14 @@ export const emptyContent = (displayName = '') => ({
 });
 
 const str = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+// Role dates: a month ("2026-02"), or a month with an optional day ("2026-02-20").
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
+export const isRoleDate = (v) => {
+  if (!MONTH_RE.test(v || '')) return false;
+  if (v.length === 7) return true;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(+d) && d.toISOString().slice(0, 10) === v; // rejects 2026-02-31
+};
 
 /** Cleans member-supplied content. Returns { content, errors }. Never trusts the client. */
 export function cleanContent(input = {}) {
@@ -87,8 +94,8 @@ export function cleanContent(input = {}) {
       id: /^[a-z0-9]{6,24}$/.test(r?.id) ? r.id : `r${Date.now().toString(36)}${i}`,
       server: str(r?.server, LIMITS.server),
       role: str(r?.role, LIMITS.role),
-      start: MONTH_RE.test(r?.start) ? r.start : '',
-      end: MONTH_RE.test(r?.end) ? r.end : '',
+      start: isRoleDate(r?.start) ? r.start : '',
+      end: isRoleDate(r?.end) ? r.end : '',
       members: Number.isFinite(+r?.members) && +r.members > 0 ? Math.min(Math.round(+r.members), 50_000_000) : null,
       summary: str(r?.summary, LIMITS.summary),
     };
@@ -96,7 +103,7 @@ export function cleanContent(input = {}) {
     if (!role.server) errors.push(`Role ${n}: add the server name.`);
     if (!role.role) errors.push(`Role ${n}: add your role.`);
     if (!role.start) errors.push(`Role ${n}: add a start month.`);
-    if (role.start && role.end && role.end < role.start) errors.push(`Role ${n}: the end month is before the start.`);
+    if (role.start && role.end && endsBeforeStart(role.start, role.end)) errors.push(`Role ${n}: the end date is before the start.`);
     c.roles.push(role);
   });
 
@@ -150,7 +157,9 @@ export function onboardingContent(answers = {}, base = emptyContent()) {
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const fmtMonth = (m) => (MONTH_RE.test(m) ? `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}` : '');
+/** Compares by day when both dates have one, otherwise by month ("Feb 2026" includes 20 Feb). */
+export const endsBeforeStart = (start, end) => (start.length > 7 && end.length > 7 ? end < start : end.slice(0, 7) < start.slice(0, 7));
+export const fmtMonth = (m) => (isRoleDate(m) ? `${m.length > 7 ? `${+m.slice(8)} ` : ''}${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}` : '');
 const fmtMembers = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}k` : String(n));
 const initials = (s) => (String(s).match(/[A-Za-z0-9]/g) || ['?']).slice(0, 2).join('').toUpperCase();
 const hue = (s) => [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 360;

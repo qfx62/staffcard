@@ -269,3 +269,15 @@ test('vouching: sign-in, no self vouch, one per card, review before it counts', 
   assert.ok(html.includes('Ran our whole summer event'), 'approved vouch shows');
   assert.ok(html.includes('5.0'), 'rating appears');
 });
+
+test('role dates: month, or month with an optional day', async () => {
+  const { cleanContent: clean, fmtMonth } = await import('../public/js/shared.mjs');
+  const one = (start, end) => clean({ displayName: 'x', roles: [{ server: 'S', role: 'R', start, end }] });
+  assert.equal(one('2026-02', '').content.roles[0].start, '2026-02');
+  assert.equal(one('2026-02-20', '').content.roles[0].start, '2026-02-20');
+  assert.equal(one('2026-02-31', '').content.roles[0].start, '', 'impossible day rejected');
+  assert.deepEqual(one('2026-02-20', '2026-02').errors, [], 'month-only end covers the whole month');
+  assert.equal(one('2026-02-20', '2026-02-10').errors.length, 1);
+  assert.equal(fmtMonth('2026-02-20'), '20 Feb 2026');
+  assert.equal(fmtMonth('2026-02'), 'Feb 2026');
+});

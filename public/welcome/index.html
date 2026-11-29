@@ -227,8 +227,8 @@ body{background:var(--bg);overflow-x:hidden}
             <label class="field"><span>Role</span><input class="input" name="role" maxlength="40" placeholder="Moderator"></label>
           </div>
           <div class="row2">
-            <label class="field"><span>Started</span><input class="input" type="month" name="start"></label>
-            <label class="field"><span>Ended</span><input class="input" type="month" name="end" disabled></label>
+            <label class="field"><span>Started</span><input class="input" type="month" name="start" data-placeholder="Pick a start date"></label>
+            <label class="field"><span>Ended</span><input class="input" type="month" name="end" data-placeholder="Pick an end date" disabled></label>
           </div>
           <label class="check"><input type="checkbox" name="current" checked> I still have this role</label>
         </div>
@@ -307,7 +307,9 @@ body{background:var(--bg);overflow-x:hidden}
 </div>
 
 <script type="module">
-import { SPECIALTY_PRESETS, THEMES, DEFAULT_THEME, LIMITS, esc, handleKey, handleProblem, onboardingContent, profileUrl, renderBadge, cleanContent } from '../js/shared.mjs';
+import { SPECIALTY_PRESETS, THEMES, DEFAULT_THEME, LIMITS, esc, handleKey, handleProblem, onboardingContent, profileUrl, renderBadge, cleanContent, endsBeforeStart } from '../js/shared.mjs';
+import { enhanceDateInputs } from '../js/datepicker.mjs';
+enhanceDateInputs(document.getElementById('form'));
 const $ = (id) => document.getElementById(id);
 const ob = $('ob'), form = $('form');
 const ICONS = {
@@ -396,7 +398,7 @@ function valid(n = step) {
     if (skipRole) return true;
     const r = a.role; const any = r.server || r.role || r.start;
     if (!any) return false;
-    return !!(r.server.trim() && r.role.trim() && r.start && (!r.end || r.end >= r.start));
+    return !!(r.server.trim() && r.role.trim() && r.start && (!r.end || !endsBeforeStart(r.start, r.end)));
   }
   if (n === 4) return !!a.theme;
   if (n === 5) return !!a.displayName.trim() && (me?.user?.handle ? true : handleOk);

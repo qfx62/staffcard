@@ -103,8 +103,8 @@
       <label class="field"><span>Role</span><input class="input" data-k="role" maxlength="40" placeholder="Moderator"></label>
     </div>
     <div class="row2">
-      <label class="field"><span>Started</span><input class="input" type="month" data-k="start"></label>
-      <label class="field"><span>Ended</span><input class="input" type="month" data-k="end"></label>
+      <label class="field"><span>Started</span><input class="input" type="month" data-k="start" data-placeholder="Pick a start date"></label>
+      <label class="field"><span>Ended</span><input class="input" type="month" data-k="end" data-placeholder="Pick an end date"></label>
     </div>
     <label class="check"><input type="checkbox" data-k="current"> I still have this role</label>
     <label class="field"><span>Server members <small>optional</small></span><input class="input" type="number" min="0" inputmode="numeric" data-k="members" placeholder="41000"></label>
@@ -123,6 +123,7 @@
 
 <script type="module">
 import { DEFAULT_THEME, LIMITS, THEMES, cleanContent, esc, renderBadgeBlock } from '/js/shared.mjs';
+import { enhanceDateInputs } from '/js/datepicker.mjs';
 const theme = () => document.querySelector('input[name="theme"]:checked')?.value || DEFAULT_THEME;
 document.getElementById('swatches').innerHTML = Object.entries(THEMES).map(([key, t]) => `
   <label class="swatch" style="--t1:${t.from};--t2:${t.via};--t3:${t.to}">
@@ -224,6 +225,7 @@ function addRole(r = {}) {
   g('end').disabled = g('current').checked;
   g('current').addEventListener('change', () => { g('end').disabled = g('current').checked; if (g('current').checked) g('end').value = ''; });
   el.querySelector('.remove').onclick = () => { el.remove(); changed(); };
+  enhanceDateInputs(el);
   $('roles').append(el);
   return el;
 }
