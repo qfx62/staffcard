@@ -358,3 +358,29 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
     <div class="bc-foot"><span>${esc(url.replace(/^https?:\/\//, ''))}</span><span>Roles and vouches checked by StaffCard</span></div>
   </article>`;
 }
+
+/** The badge hanging from its mount, strap and clip. Used by the public page, editor and onboarding. */
+export function renderHangingBadge(opts) {
+  const t = THEMES[cleanAppearance(opts.appearance).theme];
+  return `<div class="lanyard" style="--glow:color-mix(in srgb, ${t.via} 55%, transparent)">
+    <span class="ly-mount" aria-hidden="true"></span>
+    <span class="ly-strap" aria-hidden="true"></span>
+    <span class="ly-clip" aria-hidden="true"><span class="ly-clip-head"></span><span class="ly-clip-hook"></span></span>
+    <div class="ly-card">${renderBadge(opts)}</div>
+  </div>`;
+}
+
+/** Share button behaviour for interactive badges: native share sheet, else copy the link. */
+export function wireShare(root = document) {
+  root.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-share]');
+    if (!btn) return;
+    const url = btn.dataset.share;
+    const label = btn.querySelector('span');
+    const say = (t) => { if (label) { label.textContent = t; setTimeout(() => { label.textContent = 'Share profile'; }, 1800); } };
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: document.title, url }); return; }
+      await navigator.clipboard.writeText(url); say('Link copied');
+    } catch (err) { if (err?.name !== 'AbortError') say('Copy failed'); }
+  });
+}

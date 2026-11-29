@@ -186,7 +186,7 @@ h1.title{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;li
 .remove:hover{color:var(--danger)}
 .check{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);cursor:pointer}
 .check input{accent-color:var(--accent-2);width:16px;height:16px}
-.preview{position:sticky;top:20px}
+.preview{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(196,181,253,.18) transparent;padding:0 4px}
 .preview-label{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-2);margin-bottom:12px}
 .actionbar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:999px;background:rgba(14,10,34,.85);border:1px solid var(--line-strong);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow)}
 .actionbar .msg{font-size:13.5px;color:var(--muted);flex:1;min-width:140px;padding-left:6px}
@@ -198,7 +198,7 @@ h1.title{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;li
 
 @media (max-width:900px){
   .editor{grid-template-columns:1fr}
-  .preview{position:static;order:-1}
+  .preview{position:static;order:-1;max-height:none;overflow:visible}
 }
 @media (max-width:560px){
   .row2{grid-template-columns:1fr}
@@ -294,3 +294,36 @@ h1.title{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;li
   .bc-stats li+li::before{display:none}
   .bc-stats .pc-stars{font-size:11px;letter-spacing:1px}
 }
+
+/* ---------- hanging badge: mount -> strap -> clip -> card slot, all on one centre line ---------- */
+.lanyard{--strap:88px;width:100%;display:flex;flex-direction:column;align-items:center;padding:clamp(12px,2.4vh,24px) 0 48px}
+.ly-mount{position:relative;z-index:2;width:68px;height:20px;border-radius:7px;
+  background:linear-gradient(180deg,#55516a,#2a2734 55%,#18161f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 3px rgba(0,0,0,.55),0 6px 14px -4px rgba(0,0,0,.8)}
+.ly-mount::before,.ly-mount::after{content:"";position:absolute;top:7px;width:6px;height:6px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#d6d2e6,#6b6780 55%,#2a2734)}
+.ly-mount::before{left:9px} .ly-mount::after{right:9px}
+.ly-strap{position:relative;z-index:1;width:30px;height:var(--strap);margin-top:-6px;border-radius:2px;
+  background:
+    repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px),
+    linear-gradient(90deg,#4521b8,#7448f6 28%,#8a62ff 52%,#6a3cf0 78%,#3f1ea8);
+  box-shadow:0 8px 16px -8px rgba(0,0,0,.85)}
+.ly-strap::before{content:"";position:absolute;inset:0 4px;border-left:1px dashed rgba(255,255,255,.38);border-right:1px dashed rgba(255,255,255,.38)}
+.ly-strap::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 18%,transparent 82%,rgba(0,0,0,.4))}
+.ly-clip{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;margin-top:-5px}
+.ly-clip-head{position:relative;width:46px;height:24px;border-radius:7px 7px 10px 10px;
+  background:linear-gradient(180deg,#5d596d,#2d2a36 45%,#16141c);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 3px rgba(0,0,0,.6),0 6px 12px -4px rgba(0,0,0,.85)}
+.ly-clip-head::after{content:"";position:absolute;left:50%;top:8px;width:8px;height:8px;margin-left:-4px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#cfcbe0,#5d596d 60%,#1c1a22)}
+.ly-clip-hook{width:30px;height:34px;margin-top:-3px;border:4px solid #34303e;border-top:0;border-radius:0 0 12px 12px;
+  box-shadow:inset 0 -1px 0 rgba(255,255,255,.14),0 3px 6px rgba(0,0,0,.55)}
+/* The hook's bottom bar lands in the middle of the card's slot (slot: top 14px, 12px tall). */
+.ly-card{position:relative;z-index:1;width:min(680px,100%);margin-top:-22px;transform-origin:50% -120px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.ly-card::after{content:"";position:absolute;left:10%;right:10%;bottom:-36px;height:70px;border-radius:50%;z-index:-1;filter:blur(36px);opacity:.55;
+  background:var(--glow,rgba(109,61,245,.6));transition:background .6s}
+.ly-card.nudge{animation:nudge .9s cubic-bezier(.3,1.4,.5,1)}
+@keyframes nudge{25%{transform:rotate(.8deg)}60%{transform:rotate(-.4deg)}100%{transform:none}}
+@media (max-width:980px){.lanyard{--strap:56px;padding-bottom:36px}}
+@media (prefers-reduced-motion:reduce){.ly-card{animation:none!important;transition:none}}

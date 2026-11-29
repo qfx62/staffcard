@@ -1,6 +1,6 @@
 // Public portfolio: GET /u/:handle
 // Serves published profiles only. Drafts, unknown and reserved handles get the 404 page.
-import { AVAILABILITY, esc, handleKey, handleProblem, renderCard } from '../public/js/shared.mjs';
+import { AVAILABILITY, esc, handleKey, handleProblem, renderHangingBadge } from '../public/js/shared.mjs';
 import { avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from './server.mjs';
 
 const shell = ({ title, description, canonical, image, body, status = 200, noindex = false }) =>
@@ -31,6 +31,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
+<script type="module">import { wireShare } from '/js/shared.mjs'; wireShare();</script>
 </body>
 </html>`, {
     status,
@@ -81,7 +82,8 @@ export default async (req, context) => {
     description,
     canonical: urlFor(h, req),
     image: image.startsWith('http') ? image : `${origin}${image}`,
-    body: renderCard({
+    body: renderHangingBadge({
+      interactive: true,
       profile: { handle: h, avatarUrl: image, content: c, url: urlFor(h, req) },
       appearance: acc.appearance,
       verification: acc.verification,

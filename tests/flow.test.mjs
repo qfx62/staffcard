@@ -125,6 +125,7 @@ test('claim -> edit -> publish -> public page', async () => {
   assert.ok(html.includes('Emberfall SMP'));
   assert.ok(html.includes('1 of 1 verified'));
   assert.ok(html.includes(`<link rel="canonical" href="${ORIGIN}/u/nova">`));
+  assert.ok(html.includes('class="ly-strap"') && html.includes(`data-share="${ORIGIN}/u/nova"`), 'public page is the hanging badge with a share link');
 
   const upper = await page(req('/u/Nova'), { params: { handle: 'Nova' } });
   assert.equal(upper.status, 301);
