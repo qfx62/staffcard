@@ -524,6 +524,8 @@ export function fitCard(root = document, { MIN = 0.74, gap = 20 } = {}) {
     wrap.style.marginBottom = k < 1 ? `${(-natural * (1 - k)).toFixed(0)}px` : '';
   };
   fit();
+  // First fit is instant (no visible shrink on load); later changes (resize, fonts) animate.
+  requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add('fit-ready')));
   addEventListener('resize', fit);
   if (document.fonts?.ready) document.fonts.ready.then(fit);
   return fit;
