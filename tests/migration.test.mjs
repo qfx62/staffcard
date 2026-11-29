@@ -19,6 +19,7 @@ const exp = { tables: {
   experiences: [
     { id: 1, user_id: ANA, server_name: 'Emberfall SMP', role_name: 'Admin', start_date: '2026-05', end_date: 'Present', responsibilities: 'Ran appeals', verification_status: 'verified' },
     { id: 2, user_id: ANA, server_name: 'Kraken', role_name: 'Mod', start_date: '14/02/2025', end_date: '05/2026', verification_status: 'self_reported' },
+    { id: 5, user_id: BOB, server_name: 'Pixel', role_name: 'Helper', start_date: '2026-01', verification_status: 'management_verified' },
     { id: 3, user_id: ANA, server_name: 'Shady', role_name: 'Owner', start_date: '', end_date: '', verification_status: 'rejected', created_at: '2026-03-02 00:00:00' },
     { id: 4, user_id: GONE, server_name: 'X', role_name: 'Y', start_date: '2026-01', verification_status: 'verified' },
   ],
@@ -87,7 +88,8 @@ test('roles keep their verification, others go to review', () => {
   assert.ok(rec(out, `queue/role/${ANA}:${kraken.id}`), 'self-reported role queued for staff');
   assert.equal(v.roles[shady.id], 'rejected');
   assert.equal(shady.start, '2026-03', 'missing start date falls back to when it was added');
-  assert.equal(out.report.rolesVerified, 1); assert.equal(out.report.rolesInReview, 1); assert.equal(out.report.rolesRejected, 1);
+  assert.equal(rec(out, `verification/${BOB}`).roles.rycpx0005, 'verified', "RYCP's 'management_verified' keeps the badge");
+  assert.equal(out.report.rolesVerified, 2); assert.equal(out.report.rolesInReview, 1); assert.equal(out.report.rolesRejected, 1);
 });
 
 test('vouches: approved count, pending queued, legacy imported, junk skipped, existing accounts merged', () => {
@@ -109,4 +111,19 @@ test('old links redirect to the new card', () => {
   assert.ok(out.redirects.some((r) => r.from === '/Ana' && r.to === '/u/ana'));
   assert.ok(out.redirects.some((r) => r.from === `/${ANA}` && r.to === '/u/ana'), 'the /<discord id> form too');
   assert.ok(out.redirects.some((r) => r.from === `/${BOB}`), 'no slug: discord id URL');
+});
+
+test('existing accounts get a role merge; long histories keep verified + newest 15', () => {
+  const many = Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, user_id: ANA, server_name: `S${i}`, role_name: 'Mod',
+    start_date: `2025-${String((i % 12) + 1).padStart(2, '0')}`, verification_status: i === 0 ? 'management_verified' : 'self_reported' }));
+  const mine = { id: 200, user_id: ME, server_name: 'PvPHQ', role_name: 'Moderator', start_date: '2026-05', verification_status: 'management_verified' };
+  const out = transform({ tables: { ...exp.tables, experiences: [...many, mine] } }, { users: new Set([ME]), handles: new Set() });
+  const roles = out.records.find((r) => r.key === `content/${ANA}`).value.roles;
+  assert.equal(roles.length, 15);
+  assert.equal(roles[0].server, 'S0', 'the verified role is kept first');
+  assert.ok(out.report.warnings.some((w) => w.includes('20 roles')));
+  const merge = out.records.find((r) => r.key === `merge-roles/${ME}`);
+  assert.equal(merge.mergeRoles[0].role.server, 'PvPHQ');
+  assert.equal(merge.mergeRoles[0].state, 'verified');
+  assert.equal(out.records.find((r) => r.key === `content/${ME}`), undefined, 'existing content is never replaced wholesale');
 });

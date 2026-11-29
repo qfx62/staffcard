@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { transform } from './transform.mjs';
+import { roleSig } from '../server/review.mjs';
 
 const APPLY = process.argv.includes('--apply');
 const DATA = new URL('./data/', import.meta.url);
@@ -44,6 +45,32 @@ for (const r of plan.records.filter((x) => x.mergeVouches)) {
   r.upsert = true;
 }
 
+// Add RYCP roles to accounts that already exist on StaffCard (skipping ones the card already has).
+const roleKey = (r) => `${String(r.server).trim().toLowerCase()}|${String(r.role).trim().toLowerCase()}`;
+const mergeReport = [];
+for (const r of plan.records.filter((x) => x.mergeRoles)) {
+  const id = r.key.slice('merge-roles/'.length).replace(/\D/g, '');
+  const [c, v] = ['content', 'verification'].map((k) => query(`SELECT value FROM kv WHERE key = '${k}/${id}'`)[0]);
+  if (!c) continue;
+  const content = JSON.parse(c.value);
+  const verification = v ? JSON.parse(v.value) : { roles: {}, sigs: {}, notes: {} };
+  verification.notes ||= {}; verification.sigs ||= {};
+  const have = new Set(content.roles.map(roleKey));
+  const added = [];
+  for (const { role, state, queue } of r.mergeRoles) {
+    if (content.roles.length >= 15 || have.has(roleKey(role))) continue;
+    content.roles.push(role); have.add(roleKey(role)); added.push(`${role.role} at ${role.server} (${state})`);
+    verification.roles[role.id] = state; verification.sigs[role.id] = roleSig(role);
+    if (state === 'verified') verification.notes[role.id] = 'Verified on RYCP';
+    if (queue) plan.records.push(queue);
+  }
+  if (added.length) {
+    plan.records.push({ key: `content/${id}`, value: content, upsert: true }, { key: `verification/${id}`, value: verification, upsert: true });
+    mergeReport.push(`${content.displayName}: +${added.length} (${added.join(', ')})`);
+  }
+}
+plan.records = plan.records.filter((x) => !x.mergeRoles);
+
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const now = Date.now();
 const sql = plan.records.map((r) => r.upsert
@@ -65,6 +92,7 @@ Migration plan (${APPLY ? 'APPLY' : 'dry run, nothing changed'})
   Imported (legacy) vouches: ${R.vouchesImported}   (shown, not counted in ratings)
   Skipped vouches:           ${R.vouchesSkipped}
   Handles changed:           ${R.handleChanges.length}${R.handleChanges.length ? `\n    ${R.handleChanges.slice(0, 15).join('\n    ')}${R.handleChanges.length > 15 ? '\n    …' : ''}` : ''}
+  Roles added to existing:   ${mergeReport.length ? mergeReport.join('; ') : 'none'}
   Old-link redirects:        ${plan.redirects.length} (migration/data/rycp-redirects.txt)
   Records to write:          ${plan.records.length}
   Status values seen:        ${JSON.stringify(R.statusValues)}

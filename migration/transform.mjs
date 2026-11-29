@@ -34,7 +34,7 @@ export function mapAvailability(v) {
 
 const roleState = (status) => {
   const s = String(status || '').toLowerCase();
-  if (/^(verified|approved)$/.test(s)) return 'verified';
+  if (/^(verified|approved)$|_verified$/.test(s)) return 'verified'; // RYCP uses 'management_verified'
   if (/reject|denied|declined|revoked|removed/.test(s)) return 'rejected';
   return 'in_review'; // self_reported, pending, submitted... -> our team reviews them
 };
@@ -106,11 +106,12 @@ export function transform(exp, existing = { users: new Set(), handles: new Set()
   }
 
   // --- experiences -> roles + verification + review queue ---
-  const rolesBy = new Map(), verifBy = new Map();
+  // Cards hold up to 15 roles: keep verified ones first, then the most recent.
+  const candidates = new Map(); // userId -> [{ role, state, e }]
   for (const e of T.experiences || []) {
     seen('experiences.verification_status', e.verification_status);
     const person = people.get(String(e.user_id));
-    if (!person?.migrated) continue;
+    if (!person) continue;
     // No start date on RYCP: use the month the role was added (never a made-up exact day).
     const start = normalizeDate(e.start_date) || normalizeDate(e.created_at).slice(0, 7);
     const role = {
@@ -121,28 +122,43 @@ export function transform(exp, existing = { users: new Set(), handles: new Set()
       members: null, summary: String(e.responsibilities || '').replace(/\s+/g, ' ').trim().slice(0, 240),
     };
     if (role.end && role.end.slice(0, 7) < role.start.slice(0, 7)) role.end = '';
-    const list = rolesBy.get(e.user_id) || []; if (list.length >= 15) { report.warnings.push(`more than 15 roles for ${person.handle}; extra skipped`); continue; }
-    list.push(role); rolesBy.set(e.user_id, list);
-    const v = verifBy.get(e.user_id) || { roles: {}, sigs: {}, notes: {} };
-    const state = roleState(e.verification_status);
-    v.roles[role.id] = state; v.sigs[role.id] = roleSig(role);
-    if (state === 'verified') v.notes[role.id] = 'Verified on RYCP';
-    verifBy.set(e.user_id, v);
-    report.roles++;
-    if (state === 'verified') report.rolesVerified++;
-    else if (state === 'rejected') report.rolesRejected++;
-    else {
-      report.rolesInReview++;
-      records.push({ key: `queue/role/${e.user_id}:${role.id}`, value: { kind: 'role', ownerId: String(e.user_id), roleId: role.id, handle: person.handle,
-        displayName: person.name, server: role.server, role: role.role, start: role.start, end: role.end, members: null, summary: role.summary,
-        submittedAt: iso(e.updated_at || e.created_at), source: 'rycp' } });
+    const list = candidates.get(String(e.user_id)) || [];
+    list.push({ role, state: roleState(e.verification_status), e });
+    candidates.set(String(e.user_id), list);
+  }
+  const rank = (x) => (x.state === 'verified' ? 0 : x.state === 'in_review' ? 1 : 2);
+  const queueItem = (uid, person, role, e) => ({ key: `queue/role/${uid}:${role.id}`, value: { kind: 'role', ownerId: uid, roleId: role.id,
+    handle: person.handle || null, displayName: person.name, server: role.server, role: role.role, start: role.start, end: role.end,
+    members: null, summary: role.summary, submittedAt: iso(e.updated_at || e.created_at), source: 'rycp' } });
+
+  for (const [uid, list] of candidates) {
+    const person = people.get(uid);
+    list.sort((a, b) => rank(a) - rank(b) || b.role.start.localeCompare(a.role.start));
+    const kept = list.slice(0, 15);
+    if (list.length > 15) report.warnings.push(`${person.handle || uid}: ${list.length} roles on RYCP, kept the 15 most relevant (verified first, then newest)`);
+    const count = (x) => { report.roles++; if (x.state === 'verified') report.rolesVerified++; else if (x.state === 'rejected') report.rolesRejected++; else report.rolesInReview++; };
+
+    if (person.existing) {
+      // Accounts already on StaffCard: roles are appended at import time if the card doesn't have them yet.
+      records.push({ key: `merge-roles/${uid}`, mergeRoles: kept.map(({ role, state, e }) => ({ role, state, queue: state === 'in_review' ? queueItem(uid, person, role, e) : null })) });
+      report.mergeRoles = (report.mergeRoles || 0) + kept.length;
+      continue;
     }
+    const v = { roles: {}, sigs: {}, notes: {} };
+    for (const x of kept) {
+      v.roles[x.role.id] = x.state; v.sigs[x.role.id] = roleSig(x.role);
+      if (x.state === 'verified') v.notes[x.role.id] = 'Verified on RYCP';
+      if (x.state === 'in_review') records.push(queueItem(uid, person, x.role, x.e));
+      count(x);
+    }
+    person.roles = kept.map((x) => x.role);
+    person.verification = v;
   }
   for (const [id, person] of people) {
     if (!person.migrated) continue;
-    const { content } = cleanContent({ ...person.content, roles: rolesBy.get(id) || [] });
+    const { content } = cleanContent({ ...person.content, roles: person.roles || [] });
     records.push({ key: `content/${id}`, value: content });
-    records.push({ key: `verification/${id}`, value: verifBy.get(id) || { roles: {}, sigs: {}, notes: {} } });
+    records.push({ key: `verification/${id}`, value: person.verification || { roles: {}, sigs: {}, notes: {} } });
   }
 
   // --- reviews + legacy vouches -> vouches (approved / imported) and the review queue ---
