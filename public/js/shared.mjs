@@ -508,9 +508,9 @@ export function animateStats(root = document) {
 
 /**
  * Public profiles: if the card is taller than the window on a laptop/desktop, scale it down
- * (to at most MIN) so the whole card is visible on open. Phones keep normal scrolling.
+ * a little (never below MIN, so text stays comfortable) to help the whole card show on open. Phones keep normal scrolling.
  */
-export function fitCard(root = document, { MIN = 0.74, gap = 20 } = {}) {
+export function fitCard(root = document, { MIN = 0.88, gap = 16 } = {}) {
   const wrap = root.querySelector('.badge-wrap[data-tilt]');
   const card = wrap?.querySelector('.bc');
   if (!card) return () => {};

@@ -443,26 +443,29 @@ h1.title{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;li
 }
 
 /* ---------- public profile: fit the whole card on screen ---------- */
-.app .nav{padding-top:14px;padding-bottom:10px}
-.profile-main{padding:4px 20px 36px}
-.profile-main .bc{padding:22px 24px 16px}
-.profile-main .bc::before{left:28px;right:28px}
-.profile-main .bc-avatar{width:64px;height:64px}
-.profile-main .bc-name{font-size:24px}
-.profile-main .bc-role{margin-top:4px}
-.profile-main .bc-meta{margin-top:14px;padding:9px 12px}
-.profile-main .bc-sec{margin-top:16px;padding-top:14px}
-.profile-main .bc-sec h2{margin-bottom:10px}
-.profile-main .bc-list{gap:10px}
-.profile-main .bc-item{grid-template-columns:28px 1fr auto;gap:10px}
-.profile-main .bc-item-ico{width:28px;height:28px;border-radius:8px}
-.profile-main .bc-item-ico .bc-ico{width:14px;height:14px}
+.app .nav{padding-top:16px;padding-bottom:12px}
+.profile-main{padding:6px 20px 36px}
+.profile-main .badge-wrap{width:min(720px,100%)}
+.profile-main .bc{padding:28px 30px 20px}
+.profile-main .bc-avatar{width:80px;height:80px}
+.profile-main .bc-name{font-size:28px}
+.profile-main .bc-handle{font-size:14px}
+.profile-main .bc-role{font-size:15.5px;margin-top:5px}
+.profile-main .bc-meta{margin-top:18px;padding:11px 14px}
+.profile-main .bc-stats{font-size:14px}
+.profile-main .bc-stats b{font-size:17px}
+.profile-main .bc-sec{margin-top:20px;padding-top:18px}
+.profile-main .bc-sec h2{margin-bottom:12px;font-size:12.5px}
+.profile-main .bc-bio{font-size:15.5px}
+.profile-main .bc-list{gap:14px}
+.profile-main .bc-item{grid-template-columns:34px 1fr auto;gap:12px}
+.profile-main .bc-item-ico{width:34px;height:34px;border-radius:10px}
+.profile-main .bc-item-main b{font-size:15px}
 .profile-main .bc-item-main p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.profile-main .bc-empty{padding:10px 12px;font-size:13px}
-.profile-main .bc .chips{margin-top:10px}
-.profile-main .bc-links{margin-top:16px;padding-top:14px}
-.profile-main .bc-foot{margin-top:14px;padding-top:12px}
-.profile-main .vouch-cta{margin-top:28px}
+.profile-main .bc .chips{margin-top:12px}
+.profile-main .bc-links{margin-top:20px;padding-top:16px}
+.profile-main .bc-foot{margin-top:18px;padding-top:14px}
+.profile-main .vouch-cta{margin-top:32px;width:min(720px,100%)}
 .bc-bio[data-clamp]{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
 .bc-list .bc-extra{display:none}
 .bc-list.open .bc-extra{display:grid;animation:secIn .4s cubic-bezier(.2,.8,.2,1) backwards}
