@@ -12,7 +12,12 @@ globalThis.__staffcardTestStore = {
   async set(k, data, { metadata, onlyIfNew } = {}) { if (onlyIfNew && mem.has(k)) return { modified: false }; mem.set(k, { data, metadata }); return { modified: true }; },
   async setJSON(k, v, opts = {}) { return this.set(k, JSON.stringify(v), opts); },
   async delete(k) { mem.delete(k); },
-  async list(prefix) { return [...mem.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, v]) => ({ key, value: JSON.parse(v.data) })); },
+  async list(prefix, { after = null, limit = 200 } = {}) {
+    let rows = [...mem.entries()].filter(([k]) => k.startsWith(prefix));
+    if (after) rows = rows.filter(([k]) => k > after).sort(([a], [b]) => (a < b ? -1 : 1));
+    return rows.slice(0, limit).map(([key, v]) => ({ key, value: JSON.parse(v.data) }));
+  },
+  async lastKey(prefix) { return [...mem.keys()].filter((k) => k.startsWith(prefix)).sort().pop() || null; },
 };
 process.env.SESSION_SECRET = 'test-secret-'.padEnd(48, 'x');
 

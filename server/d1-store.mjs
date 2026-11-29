@@ -45,11 +45,22 @@ export function d1Store(db) {
     async delete(key) {
       await db.prepare('DELETE FROM kv WHERE key = ?1').bind(key).run();
     },
-    /** All entries under a prefix, oldest first. Values decoded as JSON. */
-    async list(prefix, { limit = 200 } = {}) {
-      const res = await db.prepare("SELECT key, value FROM kv WHERE key >= ?1 AND key < ?2 ORDER BY updated_at ASC LIMIT ?3")
-        .bind(prefix, prefix + String.fromCharCode(0xffff), limit).all();
+    /**
+     * Entries under a prefix. Default: oldest first. With `after`, only keys after that key,
+     * in key order (used for the event feed, whose keys start with a timestamp).
+     */
+    async list(prefix, { limit = 200, after = null } = {}) {
+      const end = prefix + String.fromCharCode(0xffff);
+      const res = after
+        ? await db.prepare('SELECT key, value FROM kv WHERE key > ?1 AND key < ?2 ORDER BY key ASC LIMIT ?3').bind(after > prefix ? after : prefix, end, limit).all()
+        : await db.prepare('SELECT key, value FROM kv WHERE key >= ?1 AND key < ?2 ORDER BY updated_at ASC LIMIT ?3').bind(prefix, end, limit).all();
       return (res?.results || []).map((r) => ({ key: r.key, value: decode(r.value, 'json') }));
+    },
+    /** The last key under a prefix (in key order), or null. */
+    async lastKey(prefix) {
+      const row = await db.prepare('SELECT key FROM kv WHERE key >= ?1 AND key < ?2 ORDER BY key DESC LIMIT 1')
+        .bind(prefix, prefix + String.fromCharCode(0xffff)).first();
+      return row?.key || null;
     },
   };
 }

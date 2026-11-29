@@ -7,6 +7,7 @@
 import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboardingContent } from '../public/js/shared.mjs';
 import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, store, urlFor } from './server.mjs';
 import { syncRoles } from './review.mjs';
+import { emit } from './events.mjs';
 
 async function readJson(req) {
   if (+(req.headers.get('content-length') || 0) > 64_000) return null;
@@ -113,6 +114,7 @@ export default async (req) => {
         if (errors.length) return fail(422, errors[0], { errors });
         const user = { ...acc.user, status: 'published', publishedAt: acc.user.publishedAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
         await s.setJSON(`users/${id}`, user);
+        if (acc.user.status !== 'published') await emit('card_published', { discordId: id, handle: user.handle, displayName: acc.content.displayName, first: !acc.user.publishedAt });
         return json(accountView({ ...acc, user }, req));
       }
       if (body?.action === 'unpublish') {
