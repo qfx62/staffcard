@@ -127,3 +127,12 @@ test('existing accounts get a role merge; long histories keep verified + newest 
   assert.equal(merge.mergeRoles[0].state, 'verified');
   assert.equal(out.records.find((r) => r.key === `content/${ME}`), undefined, 'existing content is never replaced wholesale');
 });
+
+test('profiles-and-vouches-only mode brings over no roles at all', () => {
+  const out = transform(exp, { users: new Set([ME]), handles: new Set() }, undefined, { includeRoles: false });
+  assert.equal(out.records.find((r) => r.key === `content/${ANA}`).value.roles.length, 0);
+  assert.deepEqual(out.records.find((r) => r.key === `verification/${ANA}`).value.roles, {});
+  assert.ok(!out.records.some((r) => r.key.startsWith('queue/role/') || r.key.startsWith('merge-roles/')));
+  assert.equal(out.report.roles, 0);
+  assert.equal(out.records.find((r) => r.key === `vouches/${ANA}`).value.approved.length, 2, 'vouches still come over');
+});

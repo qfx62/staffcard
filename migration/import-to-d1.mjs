@@ -33,7 +33,9 @@ const existing = {
 };
 console.log(`  ${existing.users.size} existing account(s), ${existing.handles.size} handle(s) — these are never overwritten.`);
 
-const plan = transform(exp, existing);
+// Decision (29 Nov 2026): bring over accounts, profiles and vouches only. Members add their roles themselves.
+const INCLUDE_ROLES = process.argv.includes('--with-roles');
+const plan = transform(exp, existing, undefined, { includeRoles: INCLUDE_ROLES });
 
 // Merge RYCP vouches into accounts that already exist on StaffCard.
 for (const r of plan.records.filter((x) => x.mergeVouches)) {

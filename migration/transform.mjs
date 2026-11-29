@@ -61,7 +61,9 @@ function pickHandle(p, taken) {
   return `member-${p.discord_id.slice(-8)}`;
 }
 
-export function transform(exp, existing = { users: new Set(), handles: new Set() }, now = new Date().toISOString()) {
+// opts.includeRoles (default true): set to false to bring over profiles and vouches only,
+// so members add their staff roles themselves and those go through StaffCard's own review.
+export function transform(exp, existing = { users: new Set(), handles: new Set() }, now = new Date().toISOString(), opts = {}) {
   const T = exp.tables || {};
   const report = { profiles: 0, skippedInactive: 0, skippedExisting: 0, roles: 0, rolesVerified: 0, rolesInReview: 0, rolesRejected: 0,
     vouchesApproved: 0, vouchesPending: 0, vouchesImported: 0, vouchesSkipped: 0, handleChanges: [], warnings: [], statusValues: {} };
@@ -108,7 +110,7 @@ export function transform(exp, existing = { users: new Set(), handles: new Set()
   // --- experiences -> roles + verification + review queue ---
   // Cards hold up to 15 roles: keep verified ones first, then the most recent.
   const candidates = new Map(); // userId -> [{ role, state, e }]
-  for (const e of T.experiences || []) {
+  for (const e of opts.includeRoles === false ? [] : T.experiences || []) {
     seen('experiences.verification_status', e.verification_status);
     const person = people.get(String(e.user_id));
     if (!person) continue;
