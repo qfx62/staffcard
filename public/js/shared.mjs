@@ -459,13 +459,16 @@ export function wireTilt(root = document) {
       card.style.setProperty('--sy', (y * 2.2).toFixed(1));
       card.style.setProperty('--gx', `${gx.toFixed(1)}%`);
       card.style.setProperty('--gy', `${gy.toFixed(1)}%`);
-      card.style.setProperty('--ang', `${(Math.atan2(gy - 50, gx - 50) * 180 / Math.PI + 90).toFixed(1)}deg`);
-      const moving = Math.abs(tx - x) > 0.02 || Math.abs(ty - y) > 0.02 || Math.abs(tgx - gx) > 0.1;
-      raf = moving || over ? requestAnimationFrame(step) : 0;
+      card.style.setProperty('--hover-ang', `${(Math.atan2(gy - 50, gx - 50) * 180 / Math.PI + 90).toFixed(1)}deg`);
+      const moving = Math.abs(tx - x) > 0.004 || Math.abs(ty - y) > 0.004
+        || Math.abs(tgx - gx) > 0.05 || Math.abs(tgy - gy) > 0.05;
+      raf = moving ? requestAnimationFrame(step) : 0;
     };
     const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
     wrap.addEventListener('pointermove', (e) => {
-      const r = card.getBoundingClientRect();
+      if (e.pointerType === 'touch') return;
+      // Measure the wrapper so rotating the card cannot move the tracking bounds.
+      const r = wrap.getBoundingClientRect();
       const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
       const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
       tx = (px - 0.5) * 2 * MAX_X; ty = (0.5 - py) * 2 * MAX_Y;
@@ -473,11 +476,15 @@ export function wireTilt(root = document) {
       if (!over) { over = true; wrap.classList.add('hovering'); }
       kick();
     });
-    wrap.addEventListener('pointerleave', () => {
-      over = false; tx = 0; ty = 0; tgx = 50; tgy = 30;
+    const reset = () => {
+      over = false; tx = 0; ty = 0;
+      // Fade the highlights in place while the card settles back to level.
+      tgx = gx; tgy = gy;
       wrap.classList.remove('hovering');
       kick();
-    });
+    };
+    wrap.addEventListener('pointerleave', reset);
+    wrap.addEventListener('pointercancel', reset);
   });
 }
 
