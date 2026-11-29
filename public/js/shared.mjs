@@ -317,7 +317,6 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
   }).join('')}</footer>` : '';
 
   return `<article class="bc" data-theme="${a.theme}" style="${themeStyle(a.theme)}" aria-label="${esc(c.displayName)}'s StaffCard">
-    <span class="bc-slot" aria-hidden="true"></span>
     <header class="bc-overview">
       <div class="bc-id">
         <span class="bc-ring"><img class="bc-avatar" src="${esc(profile.avatarUrl)}" alt="" width="76" height="76"></span>
@@ -359,15 +358,10 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
   </article>`;
 }
 
-/** The badge hanging from its mount, strap and clip. Used by the public page, editor and onboarding. */
-export function renderHangingBadge(opts) {
+/** Wraps the badge with the theme's soft glow behind it. Used by the public page, editor and onboarding. */
+export function renderBadgeBlock(opts) {
   const t = THEMES[cleanAppearance(opts.appearance).theme];
-  return `<div class="lanyard" style="--glow:color-mix(in srgb, ${t.via} 55%, transparent)">
-    <span class="ly-mount" aria-hidden="true"></span>
-    <span class="ly-strap" aria-hidden="true"></span>
-    <span class="ly-clip" aria-hidden="true"><span class="ly-clip-head"></span><span class="ly-clip-hook"></span></span>
-    <div class="ly-card">${renderBadge(opts)}</div>
-  </div>`;
+  return `<div class="badge-wrap" style="--glow:color-mix(in srgb, ${t.via} 55%, transparent)">${renderBadge(opts)}</div>`;
 }
 
 async function copyText(text) {
@@ -381,18 +375,35 @@ async function copyText(text) {
   return ok;
 }
 
-/** Share button behaviour for interactive badges: native share sheet, else copy the link. */
+/** Small toast at the bottom of the screen. With `link`, shows the link in a selectable field. */
+export function toast(message, { link, ms = 2600 } = {}) {
+  document.querySelector('.sc-toast')?.remove();
+  const el = document.createElement('div');
+  el.className = 'sc-toast';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${esc(message)}</span>${link ? `<input readonly value="${esc(link)}" aria-label="Profile link">` : ''}`;
+  document.body.append(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  const input = el.querySelector('input');
+  if (input) { input.focus(); input.select(); }
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, link ? 8000 : ms);
+}
+
+/** Share button behaviour: native share sheet on phones, otherwise copy the link, always with feedback. */
 export function wireShare(root = document) {
   root.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-share]');
     if (!btn) return;
     const url = btn.dataset.share;
     const label = btn.querySelector('span');
-    const say = (t) => { if (label) { label.textContent = t; setTimeout(() => { label.textContent = 'Share profile'; }, 1800); } };
-    try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: document.title, url }); return; }
-      if (await copyText(url)) say('Link copied');
-      else window.prompt('Copy this link:', url);
-    } catch (err) { if (err?.name !== 'AbortError') window.prompt('Copy this link:', url); }
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title: document.title, url }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+    }
+    if (await copyText(url)) {
+      toast('Link copied to clipboard');
+      if (label) { label.textContent = 'Copied'; btn.classList.add('done'); setTimeout(() => { label.textContent = 'Share profile'; btn.classList.remove('done'); }, 2000); }
+    } else {
+      toast('Copy this link:', { link: url });
+    }
   });
 }

@@ -123,6 +123,8 @@ body{background:var(--bg);overflow-x:hidden}
 .ob-right::-webkit-scrollbar{width:8px}
 .ob-right::-webkit-scrollbar-thumb{background:rgba(196,181,253,.18);border-radius:8px}
 
+.ob-stage{width:100%;padding:clamp(18px,3vh,32px) 0 56px}
+
 /* ---------- done screen ---------- */
 .avatars{display:flex;align-items:center;margin-bottom:26px}
 .avatars img,.avatars span{width:40px;height:40px;border-radius:50%;border:2px solid #120c2c;background:#2a1d5e;object-fit:cover}
@@ -140,7 +142,6 @@ body{background:var(--bg);overflow-x:hidden}
 @media (max-width:980px){
   .ob{grid-template-columns:1fr;padding:12px}
   .ob-right{position:relative;top:auto;height:auto;overflow:visible;padding:28px 14px 0;margin-top:4px}
-  .lanyard{--strap:56px;padding-bottom:36px}
   .show-title{min-height:0}
   .show-sub{min-height:0}
   .ob-left{min-height:calc(100vh - 24px);padding:6px 8px 18px}
@@ -154,7 +155,7 @@ body{background:var(--bg);overflow-x:hidden}
   .choice{min-height:78px}
 }
 @media (prefers-reduced-motion:reduce){
-  .step.active,.ly-card,.dot{animation:none!important;transition:none}
+  .step.active,.dot{animation:none!important}
 }
 </style>
 </head>
@@ -301,12 +302,7 @@ body{background:var(--bg);overflow-x:hidden}
     <span class="badge">Live preview</span>
     <h2 class="show-title" id="showTitle"></h2>
     <p class="show-sub" id="showSub"></p>
-    <div class="lanyard">
-      <span class="ly-mount"></span>
-      <span class="ly-strap"></span>
-      <span class="ly-clip"><span class="ly-clip-head"></span><span class="ly-clip-hook"></span></span>
-      <div class="ly-card" id="preview"></div>
-    </div>
+    <div class="ob-stage"><div class="badge-wrap" id="preview"></div></div>
   </aside>
 </div>
 
@@ -478,7 +474,7 @@ form.addEventListener('change', (e) => {
   if (e.target.name === 'current' && e.target.checked) form.elements.end.value = '';
   if (e.target.name === 'intent') setTimeout(() => valid(1) && step === 1 && $('next').focus(), 0);
   update();
-  $('preview').classList.remove('nudge'); void $('preview').offsetWidth; $('preview').classList.add('nudge');
+  $('preview').classList.remove('flash'); void $('preview').offsetWidth; $('preview').classList.add('flash');
 });
 $('skipRole').onclick = () => { skipRole = !skipRole; update(); };
 $('back').onclick = () => step > 1 && go(step - 1, -1);
