@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up your card · StaffCard</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05040f">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,300;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+<style>
+/* ---------- onboarding: split layout (form left, live card right) ---------- */
+body{background:var(--bg);overflow-x:hidden}
+.ob{min-height:100vh;display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:20px;padding:20px}
+.ob-left{position:relative;display:flex;flex-direction:column;padding:10px 22px 22px;min-height:calc(100vh - 40px);isolation:isolate}
+.ob-left::before{content:"";position:absolute;left:-180px;bottom:-140px;width:560px;height:520px;border-radius:50%;z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(109,61,245,.38),rgba(109,61,245,.12) 55%,transparent);filter:blur(10px);transition:transform 1.2s cubic-bezier(.22,.7,.2,1),opacity 1s}
+.ob[data-step="1"] .ob-left::before{transform:translate(40px,-60px)}
+.ob[data-step="2"] .ob-left::before{transform:translate(120px,-140px)}
+.ob[data-step="3"] .ob-left::before{transform:translate(20px,-30px)}
+.ob[data-step="4"] .ob-left::before{transform:translate(60px,-420px) scale(1.2)}
+.ob-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 18px}
+.ob-top .links{display:flex;gap:18px;font-size:13.5px;color:var(--muted)}
+.ob-top .links a:hover,.ob-top .links button:hover{color:var(--ink)}
+.ob-top .links button{background:none;border:0;color:inherit;cursor:pointer;font:inherit}
+.progress{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:clamp(32px,7vh,72px)}
+.progress i{height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;position:relative}
+.progress i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff,var(--accent-hi));transform:scaleX(0);transform-origin:left;transition:transform .6s cubic-bezier(.22,.7,.2,1)}
+.progress i.on::after{transform:none}
+
+.step{display:none;flex-direction:column;gap:0;min-width:0;margin:0;padding:0;border:0}
+.ob-actions[hidden]{display:none}
+.step.active{display:flex;animation:stepIn .55s cubic-bezier(.22,.7,.2,1) both}
+.step.back{animation-name:stepBack}
+@keyframes stepIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes stepBack{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.step h1{font-size:clamp(32px,3.6vw,44px);font-weight:600;letter-spacing:-.03em;line-height:1.08}
+.step h1 em{font-style:italic;font-weight:300;color:var(--accent-hi)}
+.step .sub{color:var(--muted);font-size:15px;margin:12px 0 28px;line-height:1.55}
+
+/* choice cards (step 1) */
+.choices{display:grid;gap:12px}
+.choice{position:relative;display:flex;align-items:center;gap:16px;min-height:92px;padding:18px 20px;border-radius:16px;cursor:pointer;
+  background:rgba(255,255,255,.025);border:1px solid var(--line-strong);transition:background .3s,border-color .3s,transform .2s,box-shadow .3s}
+.choice:hover{background:rgba(255,255,255,.05);transform:translateY(-1px)}
+.choice input{position:absolute;opacity:0;pointer-events:none}
+.choice b{display:block;font-size:16px;font-weight:600}
+.choice small{display:block;font-size:13px;color:var(--muted);margin-top:4px;line-height:1.45;transition:color .3s}
+.radio{position:absolute;top:12px;right:12px;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--muted-2);transition:border-color .2s}
+.radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#fff;transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.choice:has(input:checked),.tile:has(input:checked){background:linear-gradient(135deg,#7b4dff,#5b2fe0);border-color:rgba(201,184,255,.55);box-shadow:0 18px 40px -18px rgba(109,61,245,.9),inset 0 1px 0 rgba(255,255,255,.25)}
+.choice:has(input:checked) small{color:#e5dcff}
+.choice:has(input:checked) .radio,.tile:has(input:checked) .radio{border-color:#fff}
+.choice:has(input:checked) .radio::after,.tile:has(input:checked) .radio::after{transform:scale(1)}
+.choice:has(input:focus-visible),.tile:has(input:focus-visible){outline:2px solid var(--accent-hi);outline-offset:3px}
+.cluster{margin-left:auto;display:flex;padding-right:18px}
+.cluster img{width:46px;height:46px;border-radius:12px;object-fit:cover;background:#2a1d5e;border:2px solid #120c2c;box-shadow:0 8px 18px -8px rgba(0,0,0,.8);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.cluster img+img{margin-left:-12px}
+.cluster.people img{border-radius:50%}
+.cluster.servers img:nth-child(1){transform:rotate(-8deg)} .cluster.servers img:nth-child(3){transform:rotate(8deg)}
+.choice:hover .cluster img:nth-child(1){transform:translateX(-4px) rotate(-10deg)}
+.choice:hover .cluster img:nth-child(3){transform:translateX(4px) rotate(10deg)}
+
+/* tiles (step 2) */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{position:relative;display:grid;justify-items:center;align-content:center;gap:8px;min-height:84px;padding:14px 8px;border-radius:14px;cursor:pointer;text-align:center;
+  background:rgba(255,255,255,.025);border:1px solid var(--line-strong);transition:background .3s,border-color .3s,transform .2s,box-shadow .3s,opacity .3s}
+.tile:hover{background:rgba(255,255,255,.05);transform:translateY(-1px)}
+.tile input{position:absolute;opacity:0;pointer-events:none}
+.tile svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;color:var(--accent-hi)}
+.tile:has(input:checked) svg{color:#fff}
+.tile span{font-size:12.5px;font-weight:500;color:#d4cff0}
+.tile .radio{top:8px;right:8px;width:13px;height:13px}
+.tiles.full .tile:not(:has(input:checked)){opacity:.4}
+.count{font-size:13px;color:var(--muted);margin-top:12px;min-height:20px}
+.other-field{margin-top:12px}
+.other-field[hidden]{display:none}
+
+/* step 3 */
+.chips-select{display:flex;flex-wrap:wrap;gap:8px}
+.chip-opt{position:relative;cursor:pointer}
+.chip-opt input{position:absolute;opacity:0}
+.chip-opt span{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;padding:9px 14px;border-radius:999px;border:1px solid var(--line-strong);background:rgba(255,255,255,.03);transition:all .25s}
+.chip-opt span i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.chip-opt input:checked+span{background:linear-gradient(135deg,#7b4dff,#5b2fe0);border-color:rgba(201,184,255,.55);color:#fff}
+.chip-opt input:focus-visible+span{outline:2px solid var(--accent-hi);outline-offset:2px}
+.group{display:grid;gap:12px;margin-bottom:22px}
+.group>label.lbl,.group>.lbl{font-size:13px;font-weight:600;color:#d4cff0}
+.skip{align-self:flex-start;background:none;border:0;color:var(--muted);font-size:13.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:0}
+.skip:hover{color:var(--ink)}
+
+/* footer nav */
+.ob-actions{margin-top:auto;padding-top:28px;display:flex;align-items:center;gap:10px}
+.ob-actions .btn{min-width:96px}
+.ob-actions .err{font-size:13.5px;color:var(--danger);margin-left:8px}
+.demo-note{font-size:12.5px;color:var(--accent-hi);background:rgba(139,92,246,.12);border:1px solid rgba(167,139,250,.28);border-radius:999px;padding:5px 12px}
+
+/* ---------- right showcase ---------- */
+.ob-right{position:sticky;top:20px;height:calc(100vh - 40px);border-radius:var(--radius-lg);overflow:hidden;isolation:isolate;
+  background:radial-gradient(70% 55% at 30% 0%,rgba(255,255,255,.09),transparent 60%),radial-gradient(80% 60% at 50% 110%,rgba(109,61,245,.45),transparent 65%),linear-gradient(180deg,#141022,#0b0816);
+  border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:clamp(28px,6vh,64px) 32px 0}
+.ob-right::before{content:"";position:absolute;inset:-20% 30% auto -10%;height:70%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.06) 50%,transparent 65%);transform:rotate(-8deg);z-index:-1}
+.dot{position:absolute;width:7px;height:7px;border-radius:50%;z-index:-1;animation:drift 9s ease-in-out infinite}
+@keyframes drift{50%{transform:translate(10px,-14px)}}
+.badge{font-size:11.5px;font-weight:600;color:#120c2c;background:#fff;padding:5px 12px;border-radius:999px;margin-bottom:18px}
+.show-title{font-size:clamp(26px,2.6vw,38px);font-weight:400;letter-spacing:-.02em;text-align:center;line-height:1.15;max-width:15ch;min-height:2.3em;transition:opacity .35s,transform .35s}
+.show-title em{font-style:italic;font-weight:300;color:var(--accent-hi)}
+.show-title.swap{opacity:0;transform:translateY(8px)}
+.show-sub{font-size:13.5px;color:var(--muted);text-align:center;max-width:380px;margin-top:10px;line-height:1.5;min-height:3em;transition:opacity .35s}
+.show-sub.swap{opacity:0}
+.stage{flex:1;width:100%;display:flex;justify-content:center;align-items:flex-start;perspective:1600px;margin-top:clamp(18px,4vh,40px)}
+.stage .tilt{width:min(460px,92%);transform:rotateX(14deg) rotateY(-16deg) rotateZ(2deg) translateY(10px);transform-style:preserve-3d;transition:transform 1s cubic-bezier(.22,.7,.2,1);animation:float 7s ease-in-out infinite}
+.ob[data-step="2"] .stage .tilt{transform:rotateX(10deg) rotateY(14deg) rotateZ(-2deg)}
+.ob[data-step="3"] .stage .tilt{transform:rotateX(16deg) rotateY(-8deg) rotateZ(1deg) translateY(-30px)}
+.ob[data-step="4"] .stage .tilt{transform:rotateX(8deg) rotateY(10deg) rotateZ(-1deg) translateY(-10px)}
+.ob[data-step="5"] .stage .tilt{transform:rotateX(0) rotateY(0) rotateZ(0) translateY(-6px) scale(1.02)}
+@keyframes float{50%{translate:0 -8px}}
+.stage .pc{box-shadow:0 60px 120px -40px rgba(0,0,0,.95),0 0 0 1px rgba(167,139,250,.18);pointer-events:none}
+.stage .pc .pc-name{font-size:20px}
+.flash{animation:flash .6s ease}
+@keyframes flash{0%{filter:brightness(1.35)}100%{filter:none}}
+
+/* ---------- done screen ---------- */
+.avatars{display:flex;align-items:center;margin-bottom:26px}
+.avatars img,.avatars span{width:40px;height:40px;border-radius:50%;border:2px solid #120c2c;background:#2a1d5e;object-fit:cover}
+.avatars>*+*{margin-left:-10px}
+.avatars span{display:grid;place-items:center;font-size:18px;color:#fff;background:rgba(255,255,255,.12);backdrop-filter:blur(6px)}
+.done-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:28px}
+.tip{position:relative;overflow:hidden;padding:20px 22px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid var(--line);margin-bottom:12px}
+.tip b{display:block;font-size:15.5px;font-weight:600;line-height:1.35;max-width:24ch}
+.tip p{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5;max-width:40ch}
+.tip .btn{margin-top:14px}
+.tip::after{content:"";position:absolute;right:-30px;top:-30px;width:140px;height:140px;border-radius:50%;background:radial-gradient(closest-side,rgba(139,92,246,.28),transparent)}
+.share-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.share-row code{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;color:var(--accent-hi);overflow-wrap:anywhere}
+
+@media (max-width:980px){
+  .ob{grid-template-columns:1fr;padding:12px}
+  .ob-right{display:none}
+  .ob-left{min-height:calc(100vh - 24px);padding:6px 8px 18px}
+}
+@media (max-width:480px){
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .cluster{display:none}
+  .choice{min-height:78px}
+}
+@media (prefers-reduced-motion:reduce){
+  .step.active,.stage .tilt,.dot{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="ob" id="ob" data-step="1">
+  <section class="ob-left">
+    <header class="ob-top">
+      <a class="brand" href="../"><img class="brand-mark" src="../logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+      <nav class="links"><span class="demo-note" id="demoNote" hidden>Preview · nothing is saved</span><a href="../#features">Need help?</a><a id="signout" href="/api/auth/logout">Sign out</a></nav>
+    </header>
+    <div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p class="sr" id="stepAnnounce" aria-live="polite"></p>
+
+    <form id="form" novalidate autocomplete="off" style="display:contents">
+      <!-- STEP 1 -->
+      <fieldset class="step active" data-step="1" style="border:0">
+        <legend class="sr">How you'll use StaffCard</legend>
+        <h1>Tell us how you'll use <em>StaffCard</em></h1>
+        <p class="sub">We'll shape your card around it. You can change this later.</p>
+        <div class="choices">
+          <label class="choice">
+            <input type="radio" name="intent" value="staff">
+            <div><b>I'm staff</b><small>Show my roles and vouches when I apply</small></div>
+            <div class="cluster people" aria-hidden="true">
+              <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=aria&amp;backgroundColor=c9b8ff" alt="">
+              <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=milo&amp;backgroundColor=a78bfa" alt="">
+              <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=zed&amp;backgroundColor=7c4dff" alt="">
+            </div>
+            <i class="radio"></i>
+          </label>
+          <label class="choice">
+            <input type="radio" name="intent" value="hiring">
+            <div><b>I hire staff</b><small>Check applicants for my server</small></div>
+            <div class="cluster servers" aria-hidden="true">
+              <img src="https://api.dicebear.com/9.x/shapes/svg?seed=emberfall-smp&amp;backgroundColor=7c4dff,3b1d9e" alt="">
+              <img src="https://api.dicebear.com/9.x/shapes/svg?seed=kraken-network&amp;backgroundColor=2fb6ff,1d4fa8" alt="">
+              <img src="https://api.dicebear.com/9.x/shapes/svg?seed=pixel-haven&amp;backgroundColor=ff8a5c,a83a1d" alt="">
+            </div>
+            <i class="radio"></i>
+          </label>
+          <label class="choice">
+            <input type="radio" name="intent" value="both">
+            <div><b>Both</b><small>I work as staff and hire for my own server</small></div>
+            <div class="cluster servers" aria-hidden="true">
+              <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=aria&amp;backgroundColor=c9b8ff" alt="" style="border-radius:50%">
+              <img src="https://api.dicebear.com/9.x/shapes/svg?seed=emberfall-smp&amp;backgroundColor=7c4dff,3b1d9e" alt="">
+            </div>
+            <i class="radio"></i>
+          </label>
+        </div>
+      </fieldset>
+
+      <!-- STEP 2 -->
+      <fieldset class="step" data-step="2" style="border:0">
+        <legend class="sr">Specialties</legend>
+        <h1>What are you <em>great</em> at?</h1>
+        <p class="sub">Pick up to 8. They show as tags on your card and help owners find you.</p>
+        <div class="tiles" id="tiles"></div>
+        <label class="field other-field" id="otherField" hidden><span>Your specialty</span><input class="input" id="otherInput" maxlength="24" placeholder="e.g. Anti-cheat, Translation"></label>
+        <p class="count" id="count" aria-live="polite"></p>
+      </fieldset>
+
+      <!-- STEP 3 -->
+      <fieldset class="step" data-step="3" style="border:0">
+        <legend class="sr">Experience and availability</legend>
+        <h1>Your latest <em>staff role</em></h1>
+        <p class="sub">Add the one that matters most. Our team verifies it with the server before it gets a badge.</p>
+        <div class="group">
+          <span class="lbl" id="availLbl">Availability</span>
+          <div class="chips-select" role="radiogroup" aria-labelledby="availLbl">
+            <label class="chip-opt tone-ok"><input type="radio" name="availability" value="open" checked><span><i></i>Open to roles</span></label>
+            <label class="chip-opt tone-accent"><input type="radio" name="availability" value="paid"><span><i></i>Paid work only</span></label>
+            <label class="chip-opt tone-warn"><input type="radio" name="availability" value="busy"><span><i></i>Limited</span></label>
+            <label class="chip-opt tone-muted"><input type="radio" name="availability" value="unavailable"><span><i></i>Not available</span></label>
+          </div>
+        </div>
+        <div class="group">
+          <div class="row2">
+            <label class="field"><span>Server</span><input class="input" name="server" maxlength="40" placeholder="Emberfall SMP"></label>
+            <label class="field"><span>Role</span><input class="input" name="role" maxlength="40" placeholder="Moderator"></label>
+          </div>
+          <div class="row2">
+            <label class="field"><span>Started</span><input class="input" type="month" name="start"></label>
+            <label class="field"><span>Ended</span><input class="input" type="month" name="end" disabled></label>
+          </div>
+          <label class="check"><input type="checkbox" name="current" checked> I still have this role</label>
+        </div>
+        <button type="button" class="skip" id="skipRole">I'll add roles later</button>
+      </fieldset>
+
+      <!-- STEP 4 -->
+      <fieldset class="step" data-step="4" style="border:0">
+        <legend class="sr">Name and handle</legend>
+        <h1>Claim your <em>link</em></h1>
+        <p class="sub">Your handle is your card's address. It's separate from your display name and Discord username.</p>
+        <div class="group">
+          <label class="field"><span>Display name <small id="dnCount"></small></span><input class="input" name="displayName" maxlength="32" placeholder="nova"></label>
+          <label class="field"><span>Headline <small>optional</small></span><input class="input" name="headline" maxlength="60" placeholder="Moderator & community manager"></label>
+        </div>
+        <div class="group">
+          <label class="lbl" for="handle">Handle</label>
+          <div class="handle-input"><b>@</b><input id="handle" name="handle" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="yourname" aria-describedby="hint url"></div>
+          <div class="hint" id="hint" role="status" aria-live="polite">3–32 letters, numbers or hyphens.</div>
+          <div class="url-preview" id="url"></div>
+        </div>
+      </fieldset>
+
+      <!-- DONE -->
+      <section class="step" data-step="5" aria-labelledby="doneTitle">
+        <div class="avatars" aria-hidden="true">
+          <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=aria&amp;backgroundColor=c9b8ff" alt="">
+          <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=milo&amp;backgroundColor=a78bfa" alt="">
+          <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=zed&amp;backgroundColor=7c4dff" alt="">
+          <img id="meAvatar" alt="">
+          <span>+</span>
+        </div>
+        <h1 id="doneTitle">Your card has been <em>created!</em></h1>
+        <p class="sub" id="doneSub">It's private until you publish it. You can add more roles, links and a bio any time.</p>
+        <div class="done-actions">
+          <button type="button" class="btn btn-primary" id="publish">Publish my card</button>
+          <a class="btn btn-ghost" href="../edit/" id="keepEditing">Keep editing</a>
+        </div>
+        <div class="tip" id="shareTip" hidden>
+          <b>Your card is live</b>
+          <div class="share-row"><code id="shareUrl"></code><button type="button" class="btn btn-primary btn-sm" id="copy">Copy link</button></div>
+        </div>
+        <div class="tip">
+          <b>Get your roles verified</b>
+          <p>StaffCard's team checks each role with its server. Verified roles get the green badge owners look for.</p>
+        </div>
+      </section>
+
+      <div class="ob-actions" id="actions">
+        <button type="button" class="btn btn-ghost" id="back">Back</button>
+        <button type="submit" class="btn btn-primary" id="next" disabled>Next</button>
+        <span class="err" id="err" role="alert"></span>
+      </div>
+    </form>
+  </section>
+
+  <aside class="ob-right" aria-hidden="true">
+    <span class="dot" style="left:12%;top:18%;background:#ff8a5c"></span>
+    <span class="dot" style="right:14%;top:9%;background:var(--accent);animation-delay:-3s"></span>
+    <span class="dot" style="right:22%;top:46%;background:var(--ok);animation-delay:-5s"></span>
+    <span class="dot" style="left:8%;bottom:22%;background:var(--accent);animation-delay:-1s"></span>
+    <span class="badge">Live preview</span>
+    <h2 class="show-title" id="showTitle"></h2>
+    <p class="show-sub" id="showSub"></p>
+    <div class="stage"><div class="tilt" id="preview"></div></div>
+  </aside>
+</div>
+
+<script type="module">
+import { SPECIALTY_PRESETS, LIMITS, esc, handleKey, handleProblem, onboardingContent, profileUrl, renderCard } from '../js/shared.mjs';
+const $ = (id) => document.getElementById(id);
+const ob = $('ob'), form = $('form');
+const ICONS = {
+  'Moderation': '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
+  'Support tickets': '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4Z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
+  'Community': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  'Events': '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  'Partnerships': '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  'Administration': '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  'Development': '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  'Design': '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  'Content & social': '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  'Recruitment': '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  'Management': '<path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+  'Other': '<path d="M12 5v14M5 12h14"/>',
+};
+const SHOW = {
+  1: ['One card for <em>every</em> application', 'Your roles, vouches and availability in one link owners can trust.'],
+  2: ['Show what you\'re <em>great</em> at', 'Specialties help server owners find the right person faster.'],
+  3: ['Experience that\'s <em>verified</em>', 'Every role is checked with its server before it gets a badge.'],
+  4: ['One link, <em>anywhere</em>', 'Paste it in applications, DMs and tickets. Discord shows a rich preview.'],
+  5: ['Welcome to <em>StaffCard</em>', 'Your history, proven.'],
+};
+
+let step = 1, me = null, demo = false, config = { origin: location.origin, mode: 'path' };
+let avatarUrl = 'https://api.dicebear.com/9.x/lorelei/svg?seed=you&backgroundColor=c9b8ff,7c4dff&backgroundType=gradientLinear';
+let skipRole = false, handleOk = false, handleSeq = 0, handleTimer;
+
+/* ---------- tiles ---------- */
+$('tiles').innerHTML = [...SPECIALTY_PRESETS, 'Other'].map((s) => `
+  <label class="tile"><input type="checkbox" name="spec" value="${esc(s)}"><i class="radio"></i>
+    <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[s]}</svg><span>${esc(s)}</span></label>`).join('');
+
+/* ---------- state ---------- */
+function answers() {
+  const f = form.elements;
+  const specs = [...form.querySelectorAll('input[name="spec"]:checked')].map((i) => i.value).filter((v) => v !== 'Other');
+  if ($('otherInput').value.trim() && form.querySelector('input[value="Other"]').checked) specs.push($('otherInput').value.trim());
+  return {
+    intent: f.intent.value,
+    specialties: specs,
+    availability: f.availability.value,
+    role: skipRole ? null : { server: f.server.value, role: f.role.value, start: f.start.value, end: f.current.checked ? '' : f.end.value },
+    displayName: f.displayName.value,
+    headline: f.headline.value,
+    handle: handleKey(f.handle.value),
+  };
+}
+function specCount() { const a = answers(); return a.specialties.length + (form.querySelector('input[value="Other"]').checked && !$('otherInput').value.trim() ? 1 : 0); }
+
+function valid(n = step) {
+  const a = answers();
+  if (n === 1) return !!a.intent;
+  if (n === 2) return a.specialties.length > 0 && !(form.querySelector('input[value="Other"]').checked && !$('otherInput').value.trim());
+  if (n === 3) {
+    if (skipRole) return true;
+    const r = a.role; const any = r.server || r.role || r.start;
+    if (!any) return false;
+    return !!(r.server.trim() && r.role.trim() && r.start && (!r.end || r.end >= r.start));
+  }
+  if (n === 4) return !!a.displayName.trim() && (me?.user?.handle ? true : handleOk);
+  return true;
+}
+
+/* ---------- preview ---------- */
+let lastHtml = '';
+function preview() {
+  const a = answers();
+  const { content } = onboardingContent({ ...a, displayName: a.displayName || me?.user?.globalName || me?.user?.discordUsername || 'Your name',
+    headline: a.headline || (a.specialties.length ? a.specialties.slice(0, 2).join(' & ') : '') }, me?.content);
+  if (!skipRole && a.role && (a.role.server || a.role.role)) {
+    content.roles = [{ id: 'rfirst0001', server: a.role.server || 'Server', role: a.role.role || 'Role', start: a.role.start, end: a.role.end }];
+  }
+  const html = renderCard({ profile: { handle: a.handle || me?.user?.handle || 'yourname', avatarUrl, content }, verification: { roles: {} }, vouches: {} });
+  if (html !== lastHtml) { $('preview').innerHTML = html; lastHtml = html; }
+}
+
+/* ---------- navigation ---------- */
+function setShow(n) {
+  const t = $('showTitle'), s = $('showSub');
+  t.classList.add('swap'); s.classList.add('swap');
+  setTimeout(() => { t.innerHTML = SHOW[n][0]; s.textContent = SHOW[n][1]; t.classList.remove('swap'); s.classList.remove('swap'); }, 220);
+}
+function go(n, dir = 1) {
+  step = n;
+  ob.dataset.step = n;
+  document.querySelectorAll('.step').forEach((el) => {
+    const on = +el.dataset.step === n;
+    el.classList.toggle('active', on);
+    el.classList.toggle('back', on && dir < 0);
+  });
+  document.querySelectorAll('.progress i').forEach((el, i) => el.classList.toggle('on', i < Math.min(n, 4)));
+  $('actions').hidden = n === 5;
+  $('back').style.visibility = n === 1 ? 'hidden' : 'visible';
+  $('next').textContent = n === 4 ? 'Create my card' : 'Next';
+  $('err').textContent = '';
+  $('stepAnnounce').textContent = n < 5 ? `Step ${n} of 4` : 'Your card has been created';
+  setShow(n);
+  update();
+  const first = document.querySelector(`.step[data-step="${n}"] input:not([type=hidden]):not(:disabled), .step[data-step="${n}"] button`);
+  if (n === 4 && !form.elements.handle.value) form.elements.handle.focus({ preventScroll: true });
+  else if (first && n !== 1) first.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function update() {
+  $('next').disabled = !valid();
+  const c = specCount();
+  $('count').textContent = c ? `${c} of ${LIMITS.specialties} picked` : 'Pick at least one.';
+  $('tiles').classList.toggle('full', c >= LIMITS.specialties);
+  form.querySelectorAll('input[name="spec"]').forEach((i) => { i.disabled = !i.checked && c >= LIMITS.specialties; });
+  $('otherField').hidden = !form.querySelector('input[value="Other"]').checked;
+  $('dnCount').textContent = `${form.elements.displayName.value.length}/${LIMITS.displayName}`;
+  $('skipRole').textContent = skipRole ? 'Add a role now' : 'I\'ll add roles later';
+  form.querySelectorAll('.step[data-step="3"] .group:nth-of-type(2) input').forEach((i) => { if (i.name !== 'end') i.disabled = skipRole; });
+  form.elements.end.disabled = skipRole || form.elements.current.checked;
+  preview();
+}
+
+form.addEventListener('input', (e) => {
+  if (e.target.name === 'handle') {
+    const pos = e.target.selectionStart, cleaned = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+    if (cleaned !== e.target.value) { e.target.value = cleaned; e.target.setSelectionRange(Math.max(0, pos - 1), Math.max(0, pos - 1)); }
+    checkHandle();
+  }
+  update();
+});
+form.addEventListener('change', (e) => {
+  if (e.target.name === 'current' && e.target.checked) form.elements.end.value = '';
+  if (e.target.name === 'intent') setTimeout(() => valid(1) && step === 1 && $('next').focus(), 0);
+  update();
+  $('preview').classList.remove('flash'); void $('preview').offsetWidth; $('preview').classList.add('flash');
+});
+$('skipRole').onclick = () => { skipRole = !skipRole; update(); };
+$('back').onclick = () => step > 1 && go(step - 1, -1);
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!valid()) return;
+  if (step < 4) return go(step + 1);
+  await finish();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && step > 1 && step < 5) go(step - 1, -1);
+});
+
+/* ---------- handle ---------- */
+function setHint(t, cls = '') { $('hint').textContent = t; $('hint').className = `hint ${cls}`; }
+function checkHandle() {
+  const h = handleKey(form.elements.handle.value);
+  $('url').innerHTML = h ? `Your card: <b>${esc(profileUrl(h, config).replace(/^https?:\/\//, ''))}</b>` : '';
+  handleOk = false;
+  const problem = handleProblem(h);
+  if (problem) { setHint(h ? problem : '3–32 letters, numbers or hyphens.', h ? 'bad' : ''); update(); return; }
+  if (demo) { handleOk = true; setHint(`@${h} looks good.`, 'ok'); update(); return; }
+  setHint('Checking…');
+  clearTimeout(handleTimer);
+  const mine = ++handleSeq;
+  handleTimer = setTimeout(async () => {
+    const r = await fetch(`/api/handle?h=${encodeURIComponent(h)}`).then((r) => r.json()).catch(() => null);
+    if (mine !== handleSeq) return;
+    if (!r) setHint('Couldn\'t check right now. Try again.', 'bad');
+    else if (r.available) { handleOk = true; setHint(`@${h} is available.`, 'ok'); }
+    else setHint(r.reason || 'That handle is taken.', 'bad');
+    update();
+  }, 300);
+}
+
+/* ---------- finish ---------- */
+async function finish() {
+  const btn = $('next');
+  btn.classList.add('busy'); btn.textContent = 'Creating…'; $('err').textContent = '';
+  try {
+    if (!demo) {
+      const r = await fetch('/api/onboarding', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(answers()) });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 401) return location.replace('../signup/');
+      if (!r.ok) {
+        if (data.field === 'handle') { handleOk = false; setHint(data.error, 'bad'); }
+        throw new Error(data.error || 'Something went wrong. Please try again.');
+      }
+      me = data;
+    }
+    $('meAvatar').src = avatarUrl;
+    go(5);
+  } catch (err) { $('err').textContent = err.message; }
+  finally { btn.classList.remove('busy'); if (step === 4) btn.textContent = 'Create my card'; }
+}
+$('publish').onclick = async () => {
+  const btn = $('publish');
+  if (demo) { $('doneSub').textContent = 'In the preview nothing is saved. At launch this publishes your card and gives you your link.'; return; }
+  btn.classList.add('busy'); btn.textContent = 'Publishing…';
+  try {
+    const r = await fetch('/api/profile', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'publish' }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Couldn\'t publish. Try again from the editor.');
+    me = data;
+    $('shareUrl').textContent = me.user.url; $('shareTip').hidden = false;
+    $('doneTitle').innerHTML = 'Your card is <em>live!</em>';
+    $('doneSub').textContent = 'Share your link anywhere. Add more roles and links in the editor.';
+    btn.remove(); $('keepEditing').textContent = 'Open the editor'; $('keepEditing').className = 'btn btn-primary';
+  } catch (err) { $('doneSub').textContent = err.message; btn.classList.remove('busy'); btn.textContent = 'Publish my card'; }
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(me.user.url); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Press Ctrl+C'; }
+  setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1800);
+};
+
+/* ---------- start ---------- */
+const res = await fetch('/api/me', { credentials: 'same-origin' }).catch(() => null);
+if (res && res.ok) {
+  me = await res.json();
+  if (me.user.onboarded) location.replace('../edit/');
+  config = me.config; avatarUrl = me.user.avatarUrl;
+  const f = form.elements;
+  f.displayName.value = me.content.displayName || me.user.globalName || me.user.discordUsername || '';
+  if (me.user.handle) { f.handle.value = me.user.handle; f.handle.disabled = true; handleOk = true; setHint('This is your handle.', 'ok'); }
+  else { f.handle.value = handleKey(me.user.discordUsername).replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '').slice(0, 32); checkHandle(); }
+} else if (res && res.status === 401) {
+  location.replace('../signup/');
+} else {
+  // No backend (static preview, e.g. GitHub Pages): run the flow without saving.
+  demo = true;
+  $('demoNote').hidden = false; $('signout').hidden = true;
+  form.elements.displayName.value = 'nova';
+  form.elements.handle.value = 'nova'; checkHandle();
+}
+go(1);
+</script>
+</body>
+</html>

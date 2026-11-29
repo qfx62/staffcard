@@ -6,6 +6,12 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
+# Old claim step now lives inside onboarding.
+[[redirects]]
+  from = "/claim"
+  to = "/welcome/"
+  status = 301
+
 # Unknown pages get the StaffCard 404 instead of Netlify's.
 [[redirects]]
   from = "/*"

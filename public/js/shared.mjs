@@ -113,6 +113,38 @@ export function cleanContent(input = {}) {
   return { content: c, errors };
 }
 
+/* ---------------- onboarding ---------------- */
+
+export const INTENTS = {
+  staff:  'Staff looking for roles',
+  hiring: 'Hiring staff for a server',
+  both:   'Both',
+};
+
+export const SPECIALTY_PRESETS = [
+  'Moderation', 'Support tickets', 'Community', 'Events', 'Partnerships', 'Administration',
+  'Development', 'Design', 'Content & social', 'Recruitment', 'Management',
+];
+
+/**
+ * Turns onboarding answers into the first draft of a card. Used by the onboarding page
+ * (live preview) and by POST /api/onboarding (what actually gets saved), so both agree.
+ * answers: { intent, specialties[], availability, role?: {server, role, start, end}, displayName, headline }
+ */
+export function onboardingContent(answers = {}, base = emptyContent()) {
+  const role = answers.role && (answers.role.server || answers.role.role || answers.role.start)
+    ? [{ id: answers.role.id || 'rfirst0001', server: answers.role.server, role: answers.role.role, start: answers.role.start, end: answers.role.end || '' }]
+    : [];
+  return cleanContent({
+    ...base,
+    displayName: answers.displayName,
+    headline: answers.headline,
+    availability: answers.availability,
+    specialties: answers.specialties,
+    roles: role,
+  });
+}
+
 /* ---------------- rendering ---------------- */
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

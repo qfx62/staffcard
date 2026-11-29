@@ -303,7 +303,7 @@ function updateStatus() {
 /* ---------- load (last, so every handler above exists) ---------- */
 me = await fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
 if (!me) location.replace('/signup');
-else if (!me.user.handle) location.replace('/claim');
+else if (!me.user.handle) location.replace('/welcome/');
 else init();
 </script>
 </body>

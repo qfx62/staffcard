@@ -4,7 +4,7 @@
 //   POST /api/handle {handle}       claim a handle (once)
 //   PUT  /api/profile {content}     save the draft content
 //   POST /api/profile {action}      publish | unpublish
-import { cleanContent, handleKey, handleProblem } from '../../public/js/shared.mjs';
+import { INTENTS, cleanContent, handleKey, handleProblem, onboardingContent } from '../../public/js/shared.mjs';
 import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, store, urlFor } from '../lib/server.mjs';
 
 async function readJson(req) {
@@ -57,6 +57,32 @@ export default async (req) => {
   /* ---- /api/me ---- */
   if (pathname === '/api/me' && method === 'GET') return json(accountView(acc, req));
 
+  /* ---- /api/onboarding: first-time setup, creates the first draft in one request ---- */
+  if (pathname === '/api/onboarding' && method === 'POST') {
+    const body = await readJson(req);
+    if (!body) return fail(400, 'Nothing to save.');
+    const intent = Object.hasOwn(INTENTS, body.intent) ? body.intent : null;
+    if (!intent) return fail(422, 'Choose how you\'ll use StaffCard.');
+    const { content, errors } = onboardingContent(body, acc.content);
+    if (!content.specialties.length) errors.unshift('Pick at least one specialty.');
+    if (errors.length) return fail(422, errors[0], { errors });
+
+    const s = store();
+    let handle = acc.user.handle;
+    if (!handle) {
+      const h = handleKey(body.handle);
+      const problem = handleProblem(h);
+      if (problem) return fail(422, problem, { field: 'handle' });
+      const res = await s.setJSON(`handles/${h}`, { discordId: id, handle: h, claimedAt: new Date().toISOString() }, { onlyIfNew: true });
+      if (!res?.modified && (await ownerOfHandle(h)) !== id) return fail(409, 'That handle was just taken. Try another.', { field: 'handle' });
+      handle = h;
+    }
+    const user = { ...acc.user, handle, intent, onboardedAt: acc.user.onboardedAt || new Date().toISOString() };
+    await s.setJSON(`content/${id}`, content);
+    await s.setJSON(`users/${id}`, user);
+    return json(accountView({ ...acc, user, content }, req));
+  }
+
   /* ---- /api/profile ---- */
   if (pathname === '/api/profile') {
     const s = store();
@@ -93,4 +119,4 @@ export default async (req) => {
   return fail(404, 'Not found.');
 };
 
-export const config = { path: ['/api/me', '/api/handle', '/api/profile'] };
+export const config = { path: ['/api/me', '/api/handle', '/api/profile', '/api/onboarding'] };

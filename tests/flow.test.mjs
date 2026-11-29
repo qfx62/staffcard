@@ -135,6 +135,40 @@ test('claim -> edit -> publish -> public page', async () => {
   assert.equal((await page(req('/u/nova'), { params: { handle: 'nova' } })).status, 404);
 });
 
+test('onboarding creates the first draft and claims the handle in one step', async () => {
+  const C = '333333333333333333', D = '444444444444444444';
+  seedUser(C, 'Ember'); seedUser(D, 'thief');
+  const post = (id, body) => account(req('/api/onboarding', { method: 'POST', id, body }));
+  const good = {
+    intent: 'staff', specialties: ['Moderation', 'Events'], availability: 'paid',
+    role: { server: 'Kraken Network', role: 'Moderator', start: '2026-02', end: '' },
+    displayName: 'Ember', headline: 'Moderator', handle: 'Ember',
+  };
+
+  assert.equal((await post(C, { ...good, intent: 'nope' })).status, 422);
+  assert.equal((await post(C, { ...good, specialties: [] })).status, 422);
+  assert.equal((await post(C, { ...good, role: { server: 'X', role: '', start: '' } })).status, 422, 'half-filled role');
+  assert.equal((await post(C, { ...good, handle: 'support' })).status, 422, 'reserved handle');
+
+  const r = await post(C, good);
+  assert.equal(r.status, 200);
+  const me = await r.json();
+  assert.equal(me.user.handle, 'ember');
+  assert.equal(me.user.intent, 'staff');
+  assert.equal(me.user.onboarded, true);
+  assert.equal(me.user.status, 'draft', 'onboarding never publishes on its own');
+  assert.equal(me.content.roles[0].server, 'Kraken Network');
+  assert.equal(me.content.availability, 'paid');
+
+  assert.equal((await post(D, { ...good, handle: 'EMBER' })).status, 409, 'handle already taken');
+  // skipping the role is allowed
+  assert.equal((await post(D, { ...good, handle: 'thief', role: null })).status, 200);
+
+  const pub = await account(req('/api/profile', { method: 'POST', id: C, body: { action: 'publish' } }));
+  assert.equal((await pub.json()).user.url, `${ORIGIN}/u/ember`);
+  assert.equal((await page(req('/u/ember'), { params: { handle: 'ember' } })).status, 200);
+});
+
 test('avatar upload accepts real images only and bumps the version', async () => {
   const A = '111111111111111111';
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);

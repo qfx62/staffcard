@@ -72,7 +72,8 @@ export default async (req, context) => {
       await s.setJSON(`content/${d.id}`, emptyContent(d.global_name || d.username), { onlyIfNew: true });
       await s.setJSON(`appearance/${d.id}`, { layoutVersion: 1 }, { onlyIfNew: true });
     }
-    return redirect(user.handle ? '/edit' : '/claim', [clearState, sessionCookie(d.id)]);
+    // First time (or setup never finished): onboarding builds the first draft.
+    return redirect(user.handle ? '/edit/' : '/welcome/', [clearState, sessionCookie(d.id)]);
   }
 
   return new Response('Not found', { status: 404 });

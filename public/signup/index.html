@@ -42,14 +42,15 @@ if (e) { const a = document.getElementById('alert'); a.textContent = errors[e] |
 fetch('/api/me', { credentials: 'same-origin' }).then(r => {
   if (r.status === 404) {
     const a = document.getElementById('alert'), go = document.getElementById('go');
-    a.textContent = 'This is a design preview. Sign-up opens when StaffCard launches.';
+    a.textContent = 'This is a design preview: Discord sign-in opens at launch. You can still walk through setup, nothing gets saved.';
     a.className = 'alert ok'; a.hidden = false;
-    go.removeAttribute('href'); go.setAttribute('aria-disabled', 'true'); go.style.opacity = '.5'; go.style.pointerEvents = 'none';
+    go.href = '../welcome/?preview';
+    go.lastChild.textContent = ' Preview the setup';
     return null;
   }
   return r.ok ? r.json() : null;
 }).then(me => {
-  if (me) location.replace(me.user.handle ? '/edit' : '/claim');
+  if (me) location.replace(me.user.handle ? '/edit/' : '/welcome/');
 }).catch(() => {});
 document.getElementById('go').addEventListener('click', ev => ev.currentTarget.classList.add('busy'));
 </script>
