@@ -174,9 +174,9 @@ body{background:var(--bg);overflow-x:hidden}
             <input type="radio" name="intent" value="staff">
             <div><b>I'm staff</b><small>Show my roles and vouches when I apply</small></div>
             <div class="cluster people" aria-hidden="true">
-              <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=aria&amp;backgroundColor=c9b8ff" alt="">
-              <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=milo&amp;backgroundColor=a78bfa" alt="">
-              <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=zed&amp;backgroundColor=7c4dff" alt="">
+              <img src="../img/avatars/knuckles.webp" alt="">
+              <img src="../img/avatars/brick.webp" alt="">
+              <img src="../img/avatars/spidey.webp" alt="">
             </div>
             <i class="radio"></i>
           </label>
@@ -194,7 +194,7 @@ body{background:var(--bg);overflow-x:hidden}
             <input type="radio" name="intent" value="both">
             <div><b>Both</b><small>I work as staff and hire for my own server</small></div>
             <div class="cluster servers" aria-hidden="true">
-              <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=aria&amp;backgroundColor=c9b8ff" alt="" style="border-radius:50%">
+              <img src="../img/avatars/knuckles.webp" alt="" style="border-radius:50%">
               <img src="https://api.dicebear.com/9.x/shapes/svg?seed=emberfall-smp&amp;backgroundColor=7c4dff,3b1d9e" alt="">
             </div>
             <i class="radio"></i>
@@ -260,9 +260,9 @@ body{background:var(--bg);overflow-x:hidden}
       <!-- DONE -->
       <section class="step" data-step="5" aria-labelledby="doneTitle">
         <div class="avatars" aria-hidden="true">
-          <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=aria&amp;backgroundColor=c9b8ff" alt="">
-          <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=milo&amp;backgroundColor=a78bfa" alt="">
-          <img src="https://api.dicebear.com/9.x/lorelei/svg?seed=zed&amp;backgroundColor=7c4dff" alt="">
+          <img src="../img/avatars/knuckles.webp" alt="">
+          <img src="../img/avatars/brick.webp" alt="">
+          <img src="../img/avatars/spidey.webp" alt="">
           <img id="meAvatar" alt="">
           <span>+</span>
         </div>
@@ -329,7 +329,7 @@ const SHOW = {
 };
 
 let step = 1, me = null, demo = false, config = { origin: location.origin, mode: 'path' };
-let avatarUrl = 'https://api.dicebear.com/9.x/lorelei/svg?seed=you&backgroundColor=c9b8ff,7c4dff&backgroundType=gradientLinear';
+let avatarUrl = new URL('../img/avatars/samurai-cat.webp', location.href).href;
 let skipRole = false, handleOk = false, handleSeq = 0, handleTimer;
 
 /* ---------- tiles ---------- */
