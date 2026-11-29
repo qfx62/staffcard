@@ -37,7 +37,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
     status,
     headers: {
       'content-type': 'text/html; charset=utf-8',
-      'cache-control': status === 200 ? 'public, max-age=0, must-revalidate' : 'no-store',
+      'cache-control': status === 200 ? 'no-cache' : 'no-store',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'strict-origin-when-cross-origin',
     },
