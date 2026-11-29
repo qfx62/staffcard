@@ -11,7 +11,7 @@ import discord
 from .api import api
 from .errors import report
 from .media import fix_avatars
-from .render import experience, role_line, voucher_avatar, vouch_block
+from .render import experience, role_line, server_logo, voucher_avatar, vouch_block
 from .ui import Card, hex_color, link_button, safe, stars
 
 PER_PAGE = {"v": 5, "r": 6}
@@ -55,7 +55,10 @@ def browse_view(card: dict[str, Any], kind: str, page: int) -> Card:
         view.text(f"**{len(roles)}** {'server' if len(roles) == 1 else 'servers'}   ·   **{verified}** verified   ·   "
                   f"**{current}** current" + (f"   ·   **{exp}** experience" if exp else ""))
         view.divider()
-        view.text("\n\n".join(role_line(r, with_summary=True) for r in chunk) or "-# No roles added yet.")
+        for r in chunk:  # each server next to its logo (or the StaffCard logo)
+            view.section(role_line(r, with_summary=True), thumbnail=server_logo(r))
+        if not chunk:
+            view.text("-# No roles added yet.")
 
     view.divider()
     view.text(f"-# Page {page + 1} of {pages}")

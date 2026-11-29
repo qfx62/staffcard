@@ -60,3 +60,14 @@ test('durations', () => {
   assert.equal(fmtDuration(30, { short: true }), '2.5 yrs');
   assert.equal(roleMonths('', ''), 0);
 });
+
+test('roles keep only well-formed logo IDs; cards fall back to the StaffCard logo', async () => {
+  const { cleanContent } = await import('../public/js/shared.mjs');
+  const base = { displayName: 'N', roles: [{ server: 'A', role: 'B', start: '2024-01', logo: 'lmx28ecx6sinzxug' }, { server: 'C', role: 'D', start: '2024-01', logo: '../../etc' }] };
+  const { content } = cleanContent(base);
+  assert.equal(content.roles[0].logo, 'lmx28ecx6sinzxug');
+  assert.equal(content.roles[1].logo, null);
+  const html = renderBadge({ ...opts, profile: { ...opts.profile, content: { ...content, roles: content.roles } }, interactive: true });
+  assert.match(html, /src="\/api\/server-logo\/lmx28ecx6sinzxug"/);
+  assert.match(html, /bc-mono is-default[^>]*><img class="bc-logo" src="\/logo\.png"/);
+});

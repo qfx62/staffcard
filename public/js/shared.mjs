@@ -98,6 +98,7 @@ export function cleanContent(input = {}) {
       end: isRoleDate(r?.end) ? r.end : '',
       members: Number.isFinite(+r?.members) && +r.members > 0 ? Math.min(Math.round(+r.members), 50_000_000) : null,
       summary: str(r?.summary, LIMITS.summary),
+      logo: /^l[a-z0-9]{10,30}$/.test(r?.logo || '') ? r.logo : null, // uploaded server logo (see server/server-logo.mjs)
     };
     const n = i + 1;
     if (!role.server) errors.push(`Role ${n}: add the server name.`);
@@ -383,7 +384,13 @@ export function fmtDuration(m, { short = false } = {}) {
   if (short && y) return `${y}${mo >= 6 ? '.5' : ''} yr${y > 1 || mo >= 6 ? 's' : ''}`;
   return [y ? `${y} yr${y > 1 ? 's' : ''}` : '', mo ? `${mo} mo${mo > 1 ? 's' : ''}` : ''].filter(Boolean).join(' ');
 }
-const monogram = (name) => `<span class="bc-mono" style="--h:${hue(name)}" aria-hidden="true">${esc(initials(name))}</span>`;
+export const SERVER_LOGO_FALLBACK = '/logo.png';
+const serverLogoUrl = (r) => (r.logoUrl || (r.logo ? `/api/server-logo/${r.logo}` : ''));
+/** The server's uploaded logo, or the StaffCard "S" when there isn't one. */
+const monogram = (r) => {
+  const url = serverLogoUrl(r);
+  return `<span class="bc-mono${url ? '' : ' is-default'}" aria-hidden="true"><img class="bc-logo" src="${esc(url || SERVER_LOGO_FALLBACK)}" alt="" width="38" height="38" loading="lazy"></span>`;
+};
 
 function roleItem(r, state, { full = false } = {}) {
   const st = VERIFY_STATES[state] || VERIFY_STATES.none;
@@ -391,7 +398,7 @@ function roleItem(r, state, { full = false } = {}) {
   const when = [fmtMonth(r.start), r.end ? fmtMonth(r.end) : (r.start ? 'Present' : '')].filter(Boolean).join(' – ');
   const dur = fmtDuration(roleMonths(r.start, r.end));
   return `<li class="bc-item bc-role-item${state === 'verified' ? ' is-verified' : ''}${current ? ' is-current' : ''}" data-state="${esc(state || 'none')}" data-current="${current ? 1 : 0}">
-      ${monogram(r.server)}
+      ${monogram(r)}
       <div class="bc-item-main">
         <b>${esc(r.role)}</b><span>${esc(r.server)}${r.members ? ` · ${fmtMembers(r.members)} members` : ''}</span>
         <small>${esc(when)}${dur ? `<i class="bc-dur">${dur}</i>` : ''}</small>
@@ -408,8 +415,12 @@ const voucherAvatar = (v) => `<img class="bc-vav" src="${esc(v.avatar || DEFAULT
 
 /** Any profile picture that fails to load (deleted or changed on Discord) shows the default picture instead. */
 export function wireAvatarFallback(root = document) {
-  const SEL = 'img.bc-vav, img.bc-avatar, img.avatar-fallback';
-  const swap = (img) => { if (img.dataset.fallback) return; img.dataset.fallback = '1'; img.src = DEFAULT_AVATAR; };
+  const SEL = 'img.bc-vav, img.bc-avatar, img.avatar-fallback, img.bc-logo';
+  const swap = (img) => {
+    if (img.dataset.fallback) return;
+    img.dataset.fallback = '1';
+    if (img.classList.contains('bc-logo')) { img.closest('.bc-mono')?.classList.add('is-default'); img.src = SERVER_LOGO_FALLBACK; } else img.src = DEFAULT_AVATAR;
+  };
   root.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.matches(SEL)) swap(e.target); }, true);
   // Images that already failed before this script ran.
   root.querySelectorAll(SEL).forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) swap(img); });
@@ -545,6 +556,7 @@ async function copyText(text) {
 /** Small toast at the bottom of the screen. With `link`, shows the link in a selectable field. */
 export function toast(message, { link, ms = 2600 } = {}) {
   document.querySelector('.sc-toast')?.remove();
+  document.dispatchEvent(new CustomEvent('sc:sfx', { detail: 'success' }));
   const el = document.createElement('div');
   el.className = 'sc-toast';
   el.setAttribute('role', 'status');

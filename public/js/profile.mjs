@@ -1,5 +1,6 @@
 // Public profile page: Share button + "Leave a vouch".
-import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=12';
+import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=13';
+import { play } from './sfx.mjs?v=1';
 wireAvatarFallback();
 wireShare();
 wireDetails();
@@ -34,7 +35,7 @@ if (cta) {
     e.preventDefault();
     const rating = +(form.querySelector('input[name="rating"]:checked')?.value || 0);
     const text = form.text.value.trim();
-    const fail = (t) => { err.textContent = t; err.hidden = false; };
+    const fail = (t) => { err.textContent = t; err.hidden = false; play('error'); };
     if (!rating) return fail('Pick a star rating.');
     if (text.length < VOUCH.min) return fail(`Write at least ${VOUCH.min} characters so it's useful to others.`);
     send.classList.add('busy'); send.textContent = 'Sending…';

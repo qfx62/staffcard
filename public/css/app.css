@@ -607,3 +607,57 @@ a.bc-vname:hover{text-decoration:underline;text-decoration-color:color-mix(in sr
   .xd-tools{flex-direction:column;align-items:stretch}
 }
 @media (prefers-reduced-motion:reduce){.xdlg[open],.xd-bars s,.xd-grid .bc-vouch{animation:none}}
+
+/* ---------- server logos on cards (uploaded, or the StaffCard "S") ---------- */
+.bc-mono{background:#140d26;border:1px solid rgba(196,181,253,.16);box-shadow:0 8px 18px -10px rgba(0,0,0,.8);text-shadow:none}
+.bc-mono img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.bc-mono.is-default{background:radial-gradient(circle at 50% 35%,#2b1d52,#130c25);border-color:rgba(167,139,250,.3)}
+.bc-mono.is-default img{padding:6px;object-fit:contain;border-radius:0;filter:drop-shadow(0 2px 6px rgba(124,77,255,.55))}
+
+/* ---------- server logo uploader (editor) ---------- */
+.lu{position:relative;display:grid;gap:8px}
+.lu-drop{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;border-radius:14px;cursor:pointer;text-align:left;
+  background:rgba(255,255,255,.02);border:1.5px dashed rgba(175,155,255,.28);transition:border-color .2s,background .2s,transform .15s}
+.lu-drop:hover,.lu.drag .lu-drop{border-color:rgba(167,139,250,.7);background:rgba(124,77,255,.08)}
+.lu.drag .lu-drop{transform:scale(1.01)}
+.lu-text{display:grid;gap:3px;min-width:0}
+.lu-text b{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:700}
+.lu-text b svg,.lu-done svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lu-text small{font-size:12px;color:var(--muted);line-height:1.45}
+.lu-thumb{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:12px;overflow:hidden;background:#140d26;border:1px solid rgba(196,181,253,.18)}
+.lu-thumb img{width:100%;height:100%;object-fit:cover}
+.lu-thumb.is-default{background:radial-gradient(circle at 50% 35%,#2b1d52,#130c25)}
+.lu-thumb.is-default img{padding:7px;object-fit:contain}
+.lu-card{display:flex;gap:14px;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,rgba(32,24,64,.9),rgba(20,14,42,.9));
+  border:1px solid var(--line-strong);box-shadow:0 18px 40px -22px rgba(0,0,0,.9);animation:luIn .35s cubic-bezier(.2,.9,.25,1.1)}
+@keyframes luIn{from{opacity:0;transform:translateY(6px) scale(.98)}}
+.lu-main{flex:1;min-width:0;display:grid;align-content:start}
+.lu-top{position:relative;display:flex;align-items:center;gap:10px;min-height:20px}
+.lu-name{flex:1;min-width:0;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lu-pct{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;transition:opacity .25s}
+.lu-done{position:absolute;right:0;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink);
+  opacity:0;transform:translateY(3px);filter:blur(3px);transition:opacity .35s .1s,transform .35s .1s,filter .35s .1s;pointer-events:none}
+.lu-done svg{color:var(--ok);fill:rgba(94,224,166,.18)}
+.lu-bar{height:5px;margin-top:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.lu-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#8f6bff,#a78bfa);transition:background .45s ease}
+.lu-size{margin-top:7px;font-size:12px;color:var(--muted-2);font-variant-numeric:tabular-nums}
+.lu-actions{display:flex;gap:8px;max-height:0;opacity:0;overflow:hidden;transform:translateY(-4px);
+  transition:max-height .4s cubic-bezier(.2,.8,.2,1) .15s,opacity .3s .2s,transform .3s .2s,margin .4s .15s}
+.lu-btn{font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:8px;cursor:pointer;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line-strong);transition:background .2s}
+.lu-btn:hover{background:rgba(255,255,255,.12)}
+.lu-btn.danger{color:#ff9fae;background:rgba(255,138,154,.1);border-color:rgba(255,138,154,.25)}
+.lu-btn.danger:hover{background:rgba(255,138,154,.18)}
+.lu[data-state="done"] .lu-bar i{background:var(--ok);width:100%!important}
+.lu[data-state="done"] .lu-pct{opacity:0}
+.lu[data-state="done"] .lu-done{opacity:1;transform:none;filter:none}
+.lu[data-state="done"] .lu-actions{max-height:40px;opacity:1;transform:none;margin-top:10px}
+.lu-err{font-size:12.5px;color:var(--danger)}
+@media (prefers-reduced-motion:reduce){.lu-card{animation:none}.lu-actions,.lu-done,.lu-bar i{transition:none}}
+
+/* ---------- sound toggle ---------- */
+.sfx-toggle{position:fixed;left:16px;bottom:16px;z-index:60;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;cursor:pointer;color:var(--ink);
+  background:rgba(22,16,52,.72);border:1px solid var(--line-strong);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 10px 30px -12px rgba(0,0,0,.8);transition:transform .2s,background .2s,color .2s,opacity .2s;opacity:.8}
+.sfx-toggle:hover{opacity:1;transform:scale(1.06);background:rgba(40,28,90,.85)}
+.sfx-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sfx-toggle.off{color:var(--muted-2)}

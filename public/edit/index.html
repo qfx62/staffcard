@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/app.css?v=13">
 </head>
 <body>
 <nav class="nav">
@@ -109,6 +109,7 @@
     <label class="check"><input type="checkbox" data-k="current"> I still have this role</label>
     <label class="field"><span>Server members <small>optional</small></span><input class="input" type="number" min="0" inputmode="numeric" data-k="members" placeholder="41000"></label>
     <label class="field"><span>What you did <small>optional</small></span><input class="input" data-k="summary" maxlength="240" placeholder="Handled reports and appeals, ran weekly events."></label>
+    <div class="field"><span>Server logo <small>optional</small></span><div data-logo></div></div>
   </div>
 </template>
 <template id="linkTpl">
@@ -125,6 +126,8 @@
 import { DEFAULT_THEME, LIMITS, THEMES, cleanContent, esc, renderBadgeBlock, wireAvatarFallback } from '/js/shared.mjs';
 wireAvatarFallback();
 import { enhanceDateInputs } from '/js/datepicker.mjs';
+import { mountLogoField } from '/js/logo-upload.mjs';
+import { play } from '/js/sfx.mjs';
 const theme = () => document.querySelector('input[name="theme"]:checked')?.value || DEFAULT_THEME;
 document.getElementById('swatches').innerHTML = Object.entries(THEMES).map(([key, t]) => `
   <label class="swatch" style="--t1:${t.from};--t2:${t.via};--t3:${t.to}">
@@ -161,6 +164,7 @@ function readContent() {
     return {
       id: el.dataset.id, server: g('server').value, role: g('role').value, start: g('start').value,
       end: g('current').checked ? '' : g('end').value, members: g('members').value ? +g('members').value : null, summary: g('summary').value,
+      logo: el.logoField?.get() || null,
     };
   });
   const links = [...$('links').children].map(el => ({ label: el.querySelector('[data-k="label"]').value, url: el.querySelector('[data-k="url"]').value }));
@@ -226,6 +230,8 @@ function addRole(r = {}) {
   g('end').disabled = g('current').checked;
   g('current').addEventListener('change', () => { g('end').disabled = g('current').checked; if (g('current').checked) g('end').value = ''; });
   el.querySelector('.remove').onclick = () => { el.remove(); changed(); };
+  el.querySelector('.remove').dataset.sfx = 'close';
+  el.logoField = mountLogoField(el.querySelector('[data-logo]'), { value: r.logo || null, onChange: changed });
   enhanceDateInputs(el);
   $('roles').append(el);
   return el;
@@ -265,7 +271,10 @@ $('avatarFile').addEventListener('change', async (e) => {
 $('useDiscord').onclick = () => { avatarUrl = discordAvatarUrl; $('avatarImg').src = avatarUrl; changed(); };
 
 /* ---------- save / publish ---------- */
-function setMsg(text, cls = '') { const m = $('msg'); m.textContent = text; m.className = `msg ${cls}`; }
+function setMsg(text, cls = '') {
+  const m = $('msg'); m.textContent = text; m.className = `msg ${cls}`;
+  if (cls === 'bad') play('error'); else if (cls === 'ok') play('success');
+}
 async function api(method, url, body) {
   const r = await fetch(url, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));

@@ -60,6 +60,11 @@ def voucher_avatar(v: dict[str, Any]) -> str:
     return v.get("avatar") or f"{config.site}/img/default-avatar.png"
 
 
+def server_logo(r: dict[str, Any]) -> str:
+    """The server's uploaded logo, or the StaffCard logo."""
+    return r.get("logoUrl") or f"{config.site}/logo.png"
+
+
 def plural(n: int, one: str, many: str | None = None) -> str:
     return f"{n} {one if n == 1 else (many or one + 's')}"
 
@@ -124,12 +129,14 @@ def card_view(card: dict[str, Any], *, vouch_button: bool = True, compact: bool 
     view.divider()
 
     roles = card["roles"]
-    shown = roles[: (5 if compact else 3)]
+    shown = roles[: (4 if compact else 3)]
     exp = experience(card)
     summary = f"-# {sum(1 for r in roles if r['state'] == 'verified')} of {len(roles)} verified" + (f" · {exp} of experience" if exp else "")
-    body = "\n".join(role_line(r) for r in shown) if shown else "-# No roles added yet."
-    more = f"\n-# +{len(roles) - len(shown)} more" if len(roles) > len(shown) else ""
-    view.text(f"### 💼  Staff history\n{summary if roles else ''}\n{body}{more}".replace("\n\n", "\n"))
+    view.text(f"### 💼  Staff history\n{summary}" if roles else "### 💼  Staff history\n-# No roles added yet.")
+    for r in shown:  # each server next to its logo (or the StaffCard logo)
+        view.section(role_line(r), thumbnail=server_logo(r))
+    if len(roles) > len(shown):
+        view.text(f"-# +{len(roles) - len(shown)} more")
 
     vouches = card["vouches"]
     recent = [v for v in vouches.get("recent", []) if v.get("text")][: (1 if compact else 2)]

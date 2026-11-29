@@ -7,6 +7,7 @@
 import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboardingContent } from '../public/js/shared.mjs';
 import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, store, urlFor } from './server.mjs';
 import { syncRoles } from './review.mjs';
+import { settleLogos } from './server-logo.mjs';
 import { emit } from './events.mjs';
 
 async function readJson(req) {
@@ -99,6 +100,7 @@ export default async (req) => {
       content.avatarVersion = acc.content.avatarVersion || 0;
       if (content.avatar === 'custom' && !content.avatarVersion) content.avatar = 'discord';
       if (errors.length) return fail(422, errors[0], { errors });
+      await settleLogos(id, acc.content, content);
       // Appearance is stored on its own, so new style options never touch content or URLs.
       const appearance = body.appearance ? cleanAppearance({ ...acc.appearance, ...body.appearance }) : acc.appearance;
       await s.setJSON(`content/${id}`, content);

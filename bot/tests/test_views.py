@@ -25,7 +25,8 @@ CARD = {
         {"author": "Kai", "rating": 5, "text": "Great to work with.", "imported": True, "avatar": "https://cdn.discordapp.com/embed/avatars/1.png", "username": "kai"},
         {"author": "Mo", "rating": 4, "text": "Solid.", "authorHandle": "mo", "date": "2026-03-01T00:00:00Z"}],
         "all": [{"author": f"Person {i}", "rating": 1 + i % 5, "text": "x" * 400, "date": "2025-01-02", "avatar": None} for i in range(12)]},
-    "roles": [{"role": f"Mod {i}", "server": f"Server {i}", "state": s, "start": "2023-04", "end": "" if i == 0 else "2024-01-15"}
+    "roles": [{"role": f"Mod {i}", "server": f"Server {i}", "state": s, "start": "2023-04", "end": "" if i == 0 else "2024-01-15",
+               "summary": "Did a lot of things " * 8, "members": 12000, "logoUrl": "https://staffcard.pages.dev/logo.png"}
               for i, s in enumerate(["verified", "in_review", "none", "rejected", "verified", "verified", "none"])],
 }
 JOB = {"id": "jabc123", "guildId": "1", "ownerId": "2", "serverName": "Test", "title": "Moderator", "description": "Help us.",
