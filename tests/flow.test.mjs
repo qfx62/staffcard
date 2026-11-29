@@ -1,0 +1,148 @@
+// End-to-end tests for step 1 (sign-in -> claim -> edit -> publish -> public page),
+// running the real function handlers against an in-memory store.  Run: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cleanContent, handleProblem, profileUrl, renderCard } from '../public/js/shared.mjs';
+
+/* ---------- in-memory stand-in for Netlify Blobs ---------- */
+const mem = new Map();
+globalThis.__staffcardTestStore = {
+  async get(k, { type } = {}) { if (!mem.has(k)) return null; const v = mem.get(k).data; return type === 'json' ? JSON.parse(v) : v; },
+  async getWithMetadata(k) { return mem.has(k) ? mem.get(k) : null; },
+  async set(k, data, { metadata, onlyIfNew } = {}) { if (onlyIfNew && mem.has(k)) return { modified: false }; mem.set(k, { data, metadata }); return { modified: true }; },
+  async setJSON(k, v, opts = {}) { return this.set(k, JSON.stringify(v), opts); },
+};
+process.env.SESSION_SECRET = 'test-secret-'.padEnd(48, 'x');
+
+const { sessionCookie } = await import('../netlify/lib/server.mjs');
+const account = (await import('../netlify/functions/account.mjs')).default;
+const page = (await import('../netlify/functions/profile-page.mjs')).default;
+const avatar = (await import('../netlify/functions/avatar.mjs')).default;
+const auth = (await import('../netlify/functions/auth.mjs')).default;
+
+const ORIGIN = 'https://staffcard-test.netlify.app';
+const cookieFor = (id) => sessionCookie(id).split(';')[0];
+const req = (path, { method = 'GET', id, body, origin = ORIGIN, headers = {} } = {}) => new Request(ORIGIN + path, {
+  method,
+  headers: { ...(id ? { cookie: cookieFor(id) } : {}), ...(method !== 'GET' && origin ? { origin } : {}), ...(body && !(body instanceof Uint8Array) ? { 'content-type': 'application/json' } : {}), ...headers },
+  body: body instanceof Uint8Array ? body : body ? JSON.stringify(body) : undefined,
+});
+const seedUser = (id, username) => mem.set(`users/${id}`, { data: JSON.stringify({ discordId: id, discordUsername: username, handle: null, status: 'draft', discordAvatar: null }) });
+
+/* ---------- shared rules ---------- */
+test('handles: DNS-safe, case-insensitive, reserved names blocked', () => {
+  assert.equal(handleProblem('Nova'), null);
+  assert.equal(handleProblem('nova-mods'), null);
+  for (const bad of ['ab', 'a'.repeat(33), '-nova', 'nova-', 'no--va', 'no_va', 'nóva', 'www', 'API', 'support', 'admin']) assert.ok(handleProblem(bad), bad);
+});
+
+test('profileUrl is the single source for both modes', () => {
+  assert.equal(profileUrl('Nova', { origin: ORIGIN }), `${ORIGIN}/u/nova`);
+  assert.equal(profileUrl('Nova', { mode: 'subdomain', baseDomain: 'staffcard.example.com' }), 'https://nova.staffcard.example.com/');
+});
+
+test('content cleaning rejects unsafe links and enforces limits', () => {
+  const { content, errors } = cleanContent({
+    displayName: '  Nova  ', bio: 'x'.repeat(900), availability: 'hacker',
+    specialties: ['Mod', 'mod', 'Events'], links: [{ label: 'x', url: 'javascript:alert(1)' }, { label: 'Site', url: 'https://nova.dev' }],
+    roles: [{ server: 'Emberfall', role: 'Admin', start: '2026-06', end: '2026-01' }],
+  });
+  assert.equal(content.displayName, 'Nova');
+  assert.equal(content.bio.length, 600);
+  assert.equal(content.availability, 'open');
+  assert.deepEqual(content.specialties, ['Mod', 'Events']);
+  assert.equal(content.links.length, 1);
+  assert.ok(errors.some((e) => e.includes('https://')));
+  assert.ok(errors.some((e) => e.includes('before the start')));
+});
+
+test('card escapes member content and only shows StaffCard verification', () => {
+  const html = renderCard({
+    profile: { handle: 'nova', avatarUrl: '/a.png', content: { ...cleanContent({ displayName: '<img src=x onerror=alert(1)>', roles: [{ id: 'rabc123', server: 'S', role: 'R', start: '2026-01' }] }).content } },
+    verification: { roles: {} },
+  });
+  assert.ok(!html.includes('<img src=x'));
+  assert.ok(html.includes('Unverified'));
+  assert.ok(!html.includes('pc-pill'));
+});
+
+/* ---------- full flow ---------- */
+test('sign-in config missing sends people back to /signup with a message', async () => {
+  const r = await auth(req('/api/auth/login'), { params: { action: 'login' } });
+  assert.equal(r.status, 302);
+  assert.match(r.headers.get('location'), /\/signup\?error=not_configured/);
+});
+
+test('sign-in with config redirects to Discord with state + identify scope', async () => {
+  process.env.DISCORD_CLIENT_ID = '123'; process.env.DISCORD_CLIENT_SECRET = 'test';
+  const r = await auth(req('/api/auth/login'), { params: { action: 'login' } });
+  const loc = new URL(r.headers.get('location'));
+  assert.equal(loc.host, 'discord.com');
+  assert.equal(loc.searchParams.get('scope'), 'identify');
+  assert.equal(loc.searchParams.get('redirect_uri'), `${ORIGIN}/api/auth/callback`);
+  assert.match(r.headers.get('set-cookie'), /sc_oauth=.+HttpOnly/);
+  const bad = await auth(req('/api/auth/callback?code=x&state=forged'), { params: { action: 'callback' } });
+  assert.match(bad.headers.get('location'), /error=state/);
+});
+
+test('claim -> edit -> publish -> public page', async () => {
+  seedUser('111111111111111111', 'Nova_Mods');
+  seedUser('222222222222222222', 'copycat');
+  const A = '111111111111111111', B = '222222222222222222';
+
+  assert.equal((await account(req('/api/me'))).status, 401);
+  const avail = await (await account(req('/api/handle?h=NoVa', { id: A }))).json();
+  assert.equal(avail.available, true);
+  assert.equal(avail.url, `${ORIGIN}/u/nova`);
+
+  // cross-site write blocked
+  assert.equal((await account(req('/api/handle', { method: 'POST', id: A, body: { handle: 'nova' }, origin: 'https://evil.example' }))).status, 403);
+
+  assert.equal((await account(req('/api/handle', { method: 'POST', id: A, body: { handle: 'Nova' } }))).status, 200);
+  assert.equal((await account(req('/api/handle', { method: 'POST', id: B, body: { handle: 'NOVA' } }))).status, 409, 'case-insensitive uniqueness');
+  assert.equal((await account(req('/api/handle', { method: 'POST', id: A, body: { handle: 'other' } }))).status, 409, 'one handle per account');
+  assert.equal((await account(req('/api/handle', { method: 'POST', id: B, body: { handle: 'admin' } }))).status, 422, 'reserved');
+
+  // draft is not public
+  assert.equal((await page(req('/u/nova'), { params: { handle: 'nova' } })).status, 404);
+
+  const saved = await account(req('/api/profile', { method: 'PUT', id: A, body: { content: {
+    displayName: 'nova', headline: 'Moderator', availability: 'open', specialties: ['Moderation'],
+    roles: [{ id: 'rrole0001', server: 'Emberfall SMP', role: 'Admin', start: '2026-06', members: 41000 }],
+    links: [{ label: 'Site', url: 'https://example.com' }],
+  } } }));
+  assert.equal(saved.status, 200);
+
+  // members can't fake verification through the content API
+  mem.set(`verification/${A}`, { data: JSON.stringify({ roles: { rrole0001: 'verified' } }) });
+  const pub = await account(req('/api/profile', { method: 'POST', id: A, body: { action: 'publish' } }));
+  assert.equal(pub.status, 200);
+  assert.equal((await pub.json()).user.status, 'published');
+
+  const live = await page(req('/u/nova'), { params: { handle: 'nova' } });
+  assert.equal(live.status, 200);
+  const html = await live.text();
+  assert.ok(html.includes('Emberfall SMP'));
+  assert.ok(html.includes('1 of 1 verified'));
+  assert.ok(html.includes(`<link rel="canonical" href="${ORIGIN}/u/nova">`));
+
+  const upper = await page(req('/u/Nova'), { params: { handle: 'Nova' } });
+  assert.equal(upper.status, 301);
+  assert.equal((await page(req('/u/www'), { params: { handle: 'www' } })).status, 404);
+
+  // unpublish hides it again
+  await account(req('/api/profile', { method: 'POST', id: A, body: { action: 'unpublish' } }));
+  assert.equal((await page(req('/u/nova'), { params: { handle: 'nova' } })).status, 404);
+});
+
+test('avatar upload accepts real images only and bumps the version', async () => {
+  const A = '111111111111111111';
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const ok = await avatar(req('/api/avatar', { method: 'POST', id: A, body: png, headers: { 'content-type': 'image/png' } }), { params: {} });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).avatarVersion, 1);
+  const html = new TextEncoder().encode('<svg onload=alert(1)>');
+  assert.equal((await avatar(req('/api/avatar', { method: 'POST', id: A, body: html }), { params: {} })).status, 415);
+  const got = await avatar(req(`/api/avatar/${A}`), { params: { id: A } });
+  assert.equal(got.headers.get('content-type'), 'image/png');
+});

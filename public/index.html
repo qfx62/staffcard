@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StaffCard · Your staff history, proven</title>
+<meta name="description" content="One verified card with every Discord staff role you've held and every vouch you've earned. Share one link in any application.">
+<meta name="theme-color" content="#05040f">
+<meta property="og:title" content="StaffCard · Your staff history, proven">
+<meta property="og:description" content="Verified staff roles and real vouches on one link.">
+<meta property="og:image" content="/logo.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.143.0/build/three.module.js",
+  "three/examples/jsm/": "https://unpkg.com/three@0.143.0/examples/jsm/"
+}}
+</script>
+<style>
+:root{
+  --bg:#05040f; --bg-2:#0a0718; --ink:#f5f3ff; --muted:#a7a2c8; --muted-2:#736d99;
+  --line:rgba(175,155,255,.13); --line-strong:rgba(175,155,255,.25);
+  --accent:#a78bfa; --accent-2:#6d3df5; --accent-hi:#c9b8ff; --accent-ink:#ffffff;
+  --glass:rgba(16,12,40,.55); --glass-2:rgba(22,16,52,.66);
+  --ok:#5ee0a6;
+  --radius:18px; --radius-lg:26px; --maxw:1180px;
+  --shadow:0 30px 80px -30px rgba(0,0,0,.8);
+  --font:'Inter',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+img{display:block}
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto !important}
+.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
+.lenis.lenis-stopped{overflow:hidden}
+[data-reveal]{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.22,.7,.2,1),transform .7s cubic-bezier(.22,.7,.2,1);transition-delay:var(--rd,0ms);will-change:opacity,transform}
+[data-reveal].in{opacity:1;transform:none}
+.planet-canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0;pointer-events:none}
+.page{position:relative;z-index:1}
+.section{position:relative;z-index:1;max-width:var(--maxw);margin:0 auto;padding:clamp(80px,12vw,160px) 24px}
+.eyebrow{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin-bottom:18px}
+.section-head{max-width:680px;margin:0 auto clamp(48px,6vw,80px);text-align:center}
+.section-head h2,.showcase-copy h2,.cta-card h2{font-size:clamp(30px,4.4vw,50px);font-weight:800;line-height:1.05;letter-spacing:-.02em;text-shadow:0 2px 40px rgba(0,0,0,.6)}
+.section-head p{margin-top:18px;color:#c9c4e6;font-size:18px;line-height:1.65;text-shadow:0 1px 2px rgba(5,4,15,.7),0 1px 24px rgba(5,4,15,.85)}
+.btn{display:inline-flex;align-items:center;gap:9px;font-size:15px;font-weight:600;padding:13px 22px;border-radius:999px;border:1px solid transparent;cursor:pointer;transition:transform .18s ease,box-shadow .25s ease,background .2s ease,border-color .2s ease;white-space:nowrap;justify-content:center}
+.btn svg{width:17px;height:17px}
+.btn-primary{color:var(--accent-ink);background:linear-gradient(180deg,#8f6bff,var(--accent-2));box-shadow:0 10px 30px -8px rgba(124,77,255,.65),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 16px 38px -8px rgba(124,77,255,.85),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-outline{color:var(--ink);background:rgba(255,255,255,.04);border-color:var(--line-strong);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.btn-outline:hover{background:rgba(255,255,255,.09);transform:translateY(-2px)}
+.btn-ghost{color:var(--ink);background:rgba(255,255,255,.05);border-color:var(--line-strong);padding:9px 18px}
+.btn-ghost:hover{background:rgba(255,255,255,.1)}
+.btn:focus-visible,.nav-links a:focus-visible,.footer a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.ico{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico.arrow{stroke-width:2}
+
+/* HERO */
+.hero{min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(125% 62% at 50% -10%,rgba(5,4,15,.85) 0%,rgba(5,4,15,.3) 44%,transparent 68%)}
+.nav{width:100%;max-width:var(--maxw);margin:0 auto;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.brand-mark{width:30px;height:30px;filter:drop-shadow(0 4px 14px rgba(124,77,255,.55))}
+.brand b{font-weight:800}
+.brand span{font-weight:500;color:var(--muted)}
+.nav-links{display:flex;gap:30px;font-size:14.5px;color:var(--muted)}
+.nav-links a{transition:color .2s}
+.nav-links a:hover{color:var(--ink)}
+.hero-inner{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px;transform:translateY(-10vh)}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--accent-hi);padding:7px 14px 7px 8px;border-radius:999px;background:rgba(124,77,255,.12);border:1px solid rgba(167,139,250,.28);margin-bottom:26px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.hero-badge i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--accent-2);padding:3px 8px;border-radius:999px}
+.hero-title{font-size:clamp(36px,5.6vw,68px);font-weight:800;line-height:1.03;letter-spacing:-.035em;max-width:16ch;text-shadow:0 2px 50px rgba(0,0,0,.55)}
+.hero-title em{font-style:normal;background:linear-gradient(180deg,#f1ecff 10%,#b49bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-sub{margin-top:24px;max-width:560px;font-size:clamp(16px,2vw,19px);line-height:1.6;color:#c9c4e6;text-shadow:0 1px 2px rgba(5,4,15,.6),0 1px 24px rgba(5,4,15,.8)}
+.hero .btn-outline{background:rgba(10,8,26,.55)}
+.hero-actions{margin-top:38px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.steps{text-align:center;padding:0 24px clamp(36px,6vw,64px)}
+.steps-label{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-2);margin-bottom:18px}
+.steps-row{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(18px,4vw,48px)}
+.step{display:inline-flex;align-items:center;gap:10px;font-size:16px;font-weight:600;color:var(--muted);opacity:.9;transition:color .2s,opacity .2s}
+.step:hover{color:var(--ink);opacity:1}
+.step small{font-size:11px;font-weight:700;color:var(--accent);border:1px solid rgba(167,139,250,.3);border-radius:999px;padding:3px 7px;letter-spacing:.04em}
+
+/* FEATURES */
+.feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{position:relative;overflow:hidden;padding:30px;border-radius:var(--radius);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .3s ease,border-color .3s ease,background .3s ease}
+.card::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 120% at 0% 0%,rgba(139,92,246,.14),transparent 45%);opacity:0;transition:opacity .35s ease;pointer-events:none}
+.card:hover{transform:translateY(-4px);border-color:var(--line-strong);background:var(--glass-2)}
+.card:hover::before{opacity:1}
+.card-icon{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;color:var(--accent);background:rgba(139,92,246,.12);border:1px solid rgba(167,139,250,.22);margin-bottom:20px}
+.card-icon svg{width:22px;height:22px}
+.card h3{font-size:19px;font-weight:700;margin-bottom:10px;letter-spacing:-.01em}
+.card p{font-size:15px;line-height:1.6;color:var(--muted)}
+
+/* SHOWCASE */
+.showcase-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(36px,6vw,72px);align-items:center}
+.showcase-copy p{margin:20px 0 32px;color:#c9c4e6;font-size:18px;line-height:1.65;text-shadow:0 1px 2px rgba(5,4,15,.7),0 1px 24px rgba(5,4,15,.85)}
+.dashboard{position:relative;padding:24px;border-radius:var(--radius-lg);background:var(--glass-2);border:1px solid var(--line-strong);box-shadow:var(--shadow);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.dashboard::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(160deg,rgba(167,139,250,.55),transparent 40%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.pc-top{display:flex;align-items:center;gap:14px}
+.pc-avatar{width:54px;height:54px;border-radius:50%;flex:none;object-fit:cover;background:#2a1d5e;box-shadow:0 0 0 3px rgba(5,4,15,.8),0 0 0 4px rgba(167,139,250,.5)}
+.pc-name{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.pc-handle{font-size:13px;color:var(--muted);margin-top:3px}
+.pc-pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ok);background:rgba(94,224,166,.1);border:1px solid rgba(94,224,166,.25);padding:6px 11px;border-radius:999px;white-space:nowrap}
+.pc-pill svg{width:14px;height:14px}
+.pc-rating{display:flex;align-items:baseline;gap:12px;margin:20px 0 16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.pc-score{font-size:34px;font-weight:800;letter-spacing:-.02em}
+.pc-stars{color:#ffd27a;letter-spacing:2px;font-size:15px}
+.pc-count{font-size:13px;color:var(--muted);margin-left:auto}
+.dash-label{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-2);margin-bottom:10px}
+.dash-live{display:inline-flex;align-items:center;gap:6px;color:var(--accent);letter-spacing:.04em}
+.dash-live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.dash-bars{display:flex;align-items:flex-end;gap:10px;height:120px;padding:14px;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:14px}
+.dash-bar{flex:1;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,var(--accent-hi),rgba(109,61,245,.25));transform-origin:bottom;transform:scaleY(0)}
+.dashboard.in .dash-bar{animation:grow .9s cubic-bezier(.22,.7,.2,1) forwards;animation-delay:calc(var(--i)*90ms + 200ms)}
+@keyframes grow{to{transform:scaleY(1)}}
+.dash-rows{margin-top:18px;display:grid;gap:10px}
+.role{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:11px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.role-ico{width:34px;height:34px;border-radius:9px;object-fit:cover;background:#2a1d5e}
+.role b{display:block;font-size:14px;font-weight:600}
+.role span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.role em{font-style:normal;font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;color:var(--ok);background:rgba(94,224,166,.1);border:1px solid rgba(94,224,166,.22)}
+.role em.pending{color:#ffd27a;background:rgba(255,210,122,.08);border-color:rgba(255,210,122,.22)}
+.example-tag{position:absolute;top:-11px;right:22px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:var(--bg-2);border:1px solid var(--line-strong);padding:4px 10px;border-radius:999px}
+.stats{margin-top:clamp(56px,8vw,96px);display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.stat{text-align:center;padding:30px 18px;border-radius:var(--radius);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.stat-value{font-size:clamp(30px,4vw,44px);font-weight:800;letter-spacing:-.02em;background:linear-gradient(180deg,#fff,var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat-label{margin-top:8px;font-size:14px;color:var(--muted)}
+
+/* CTA + FOOTER */
+.cta-card{text-align:center;max-width:760px;margin:0 auto;padding:clamp(48px,7vw,80px) clamp(28px,5vw,64px);border-radius:var(--radius-lg);background:radial-gradient(120% 140% at 50% 0%,rgba(139,92,246,.2),transparent 55%),var(--glass-2);border:1px solid var(--line-strong);box-shadow:var(--shadow);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.cta-logo{width:64px;height:64px;margin:0 auto 22px;filter:drop-shadow(0 10px 30px rgba(124,77,255,.6))}
+.cta-card p{margin:20px auto 34px;max-width:520px;color:var(--muted);font-size:18px;line-height:1.65}
+.cta-card .hero-actions{margin-top:0}
+.footer{display:flex;justify-content:space-between;gap:48px;flex-wrap:wrap;margin-top:clamp(64px,9vw,110px);padding-top:48px;border-top:1px solid var(--line)}
+.footer-brand p{margin-top:14px;font-size:14px;color:var(--muted);max-width:280px;line-height:1.6}
+.footer-cols{display:flex;gap:clamp(36px,6vw,80px)}
+.footer-col h4{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);margin-bottom:16px}
+.footer-col a{display:block;font-size:14.5px;color:var(--muted);margin-bottom:11px;transition:color .2s}
+.footer-col a:hover{color:var(--ink)}
+.copyright{text-align:center;margin-top:56px;font-size:13px;color:var(--muted)}
+/* the planet settles behind the footer, so give its text a soft dark halo */
+.footer,.copyright{text-shadow:0 1px 2px rgba(5,4,15,.9),0 0 18px rgba(5,4,15,.9)}
+.footer-col a{color:#c2bde0}
+
+@media (max-width:980px){
+  .feature-grid{grid-template-columns:repeat(2,1fr)}
+  .showcase-grid{grid-template-columns:1fr}
+  .showcase-copy{text-align:center}
+  .showcase-copy p{margin-left:auto;margin-right:auto;max-width:560px}
+  .dashboard{max-width:560px;margin:0 auto;width:100%}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:720px){
+  .nav-links{display:none}
+  .nav{padding:18px 20px}
+  .section{padding:clamp(64px,16vw,110px) 20px}
+}
+@media (max-width:560px){
+  .feature-grid{grid-template-columns:1fr}
+  .hero-actions .btn{flex:1}
+  .cta-card{padding:40px 22px}
+  .footer{flex-direction:column}
+  .pc-count{display:none}
+  .steps-row{gap:12px 20px}
+}
+@media (max-width:380px){
+  .stats{grid-template-columns:1fr}
+  .step{font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  [data-reveal]{opacity:1;transform:none;transition:none}
+  .dash-bar{transform:none}
+  .dashboard.in .dash-bar,.dash-live::before{animation:none}
+}
+</style>
+</head>
+<body>
+<canvas class="planet-canvas" aria-hidden="true"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-leads" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></symbol>
+  <symbol id="i-analytics" viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-4"/><path d="M13 16V8"/><path d="M18 16v-7"/></symbol>
+  <symbol id="i-workflow" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v3a3 3 0 0 0 3 3h3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+</svg>
+
+<div class="page" id="top">
+
+  <!-- SECTION 1 · HERO -->
+  <header class="hero">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="#top" aria-label="StaffCard home">
+        <img class="brand-mark" src="/logo.png" alt="" width="30" height="30">
+        <b>Staff<span>Card</span></b>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#servers">For servers</a>
+        <a href="#cta">Get started</a>
+      </div>
+      <a class="btn btn-ghost" href="/signup">Create your card</a>
+    </nav>
+
+    <div class="hero-inner">
+      <span class="hero-badge" data-reveal style="--rd:0ms"><i>New</i> The verified CV for Discord staff</span>
+      <h1 class="hero-title" data-reveal style="--rd:60ms">Your Staff History,<br>Finally <em>Proven</em></h1>
+      <p class="hero-sub" data-reveal style="--rd:180ms">One card with every role you've held and every vouch you've earned, all checked by our team. Paste one link into any application and let your history speak for itself.</p>
+      <div class="hero-actions" data-reveal style="--rd:300ms">
+        <a class="btn btn-primary" href="/signup">Create your card <svg class="ico arrow"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-outline" href="#servers">See an example</a>
+      </div>
+    </div>
+
+    <div class="steps" id="how" data-reveal style="--rd:420ms">
+      <p class="steps-label">How it works</p>
+      <div class="steps-row">
+        <span class="step"><small>01</small>Create your card</span>
+        <span class="step"><small>02</small>Add your roles</span>
+        <span class="step"><small>03</small>We verify them</span>
+        <span class="step"><small>04</small>Share one link</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 2 · FEATURES -->
+  <section class="section features" id="features">
+    <div class="section-head">
+      <span class="eyebrow" data-reveal>Built for Discord staff</span>
+      <h2 data-reveal style="--rd:80ms">Everything an owner checks, on one card</h2>
+      <p data-reveal style="--rd:160ms">Stop pasting screenshots and hoping they believe you. StaffCard puts verified roles, real vouches and your rating in one place anyone can trust at a glance.</p>
+    </div>
+    <div class="feature-grid">
+      <article class="card" data-reveal style="--rd:0ms">
+        <div class="card-icon"><svg class="ico"><use href="#i-shield"/></svg></div>
+        <h3>Verified roles</h3>
+        <p>Every role you list is checked with the server it's from. Verified roles get a badge, everything else stays clearly marked.</p>
+      </article>
+      <article class="card" data-reveal style="--rd:90ms">
+        <div class="card-icon"><svg class="ico"><use href="#i-leads"/></svg></div>
+        <h3>Vouches that count</h3>
+        <p>Vouches come from real Discord accounts and pass a review before they count. Alts and spam never touch your rating.</p>
+      </article>
+      <article class="card" data-reveal style="--rd:180ms">
+        <div class="card-icon"><svg class="ico"><use href="#i-link"/></svg></div>
+        <h3>One link, anywhere</h3>
+        <p>Your card works in every application, DM and ticket. No screenshots, no walls of text, nothing to fake.</p>
+      </article>
+      <article class="card" data-reveal style="--rd:270ms">
+        <div class="card-icon"><svg class="ico"><use href="#i-bolt"/></svg></div>
+        <h3>Rich Discord embeds</h3>
+        <p>Paste your link and Discord shows your rating, verified roles and top servers right in the chat.</p>
+      </article>
+      <article class="card" data-reveal style="--rd:360ms">
+        <div class="card-icon"><svg class="ico"><use href="#i-analytics"/></svg></div>
+        <h3>A rating that means something</h3>
+        <p>Your score is built only from approved reviews, with the full breakdown public for anyone to check.</p>
+      </article>
+      <article class="card" data-reveal style="--rd:450ms">
+        <div class="card-icon"><svg class="ico"><use href="#i-workflow"/></svg></div>
+        <h3>Optional vouch panel</h3>
+        <p>Servers can add a panel where members pick a user, write a vouch and confirm, without leaving Discord.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- SECTION 3 · SHOWCASE + STATS -->
+  <section class="section showcase" id="servers">
+    <div class="showcase-grid">
+      <div class="showcase-copy">
+        <span class="eyebrow" data-reveal>For server owners</span>
+        <h2 data-reveal style="--rd:90ms">Know who you're hiring in ten seconds</h2>
+        <p data-reveal style="--rd:180ms">Open one link and see every role, whether it's verified, and what people say about working with them. Hire on proof instead of promises, with no bot to install.</p>
+        <a class="btn btn-primary" href="#cta" data-reveal style="--rd:270ms">Hire with StaffCard <svg class="ico arrow"><use href="#i-arrow"/></svg></a>
+      </div>
+
+      <div class="dashboard" data-reveal style="--rd:160ms" aria-label="Example StaffCard profile">
+        <span class="example-tag">Example card</span>
+        <div class="pc-top">
+          <img class="pc-avatar" src="https://api.dicebear.com/9.x/lorelei/svg?seed=nova&amp;backgroundType=gradientLinear&amp;backgroundColor=c9b8ff,7c4dff" alt="nova's avatar" width="54" height="54" loading="lazy">
+          <div>
+            <div class="pc-name">nova</div>
+            <div class="pc-handle">@novamods · Staff member</div>
+          </div>
+          <span class="pc-pill"><svg class="ico"><use href="#i-check"/></svg>Verified</span>
+        </div>
+        <div class="pc-rating">
+          <span class="pc-score">4.9</span>
+          <span class="pc-stars" aria-label="5 stars">★★★★★</span>
+          <span class="pc-count">14 approved vouches</span>
+        </div>
+        <div class="dash-label"><span>Vouches · last 7 months</span><span class="dash-live">Live</span></div>
+        <div class="dash-bars">
+          <div class="dash-bar" style="height:38%;--i:0"></div>
+          <div class="dash-bar" style="height:52%;--i:1"></div>
+          <div class="dash-bar" style="height:47%;--i:2"></div>
+          <div class="dash-bar" style="height:71%;--i:3"></div>
+          <div class="dash-bar" style="height:64%;--i:4"></div>
+          <div class="dash-bar" style="height:88%;--i:5"></div>
+          <div class="dash-bar" style="height:95%;--i:6"></div>
+        </div>
+        <div class="dash-rows">
+          <div class="role">
+            <img class="role-ico" src="https://api.dicebear.com/9.x/shapes/svg?seed=emberfall-smp&amp;backgroundColor=7c4dff,3b1d9e" alt="" width="34" height="34" loading="lazy">
+            <div><b>Emberfall SMP · Admin</b><span>Jun 2026 to now · 41k members</span></div>
+            <em>Verified</em>
+          </div>
+          <div class="role">
+            <img class="role-ico" src="https://api.dicebear.com/9.x/shapes/svg?seed=kraken-network&amp;backgroundColor=2fb6ff,1d4fa8" alt="" width="34" height="34" loading="lazy">
+            <div><b>Kraken Network · Moderator</b><span>Feb 2026 to Jun 2026</span></div>
+            <em>Verified</em>
+          </div>
+          <div class="role">
+            <img class="role-ico" src="https://api.dicebear.com/9.x/shapes/svg?seed=pixel-haven&amp;backgroundColor=ff8a5c,a83a1d" alt="" width="34" height="34" loading="lazy">
+            <div><b>Pixel Haven · Support</b><span>Nov 2025 to Feb 2026</span></div>
+            <em class="pending">In review</em>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat" data-reveal style="--rd:0ms"><div class="stat-value">1 link</div><div class="stat-label">For every application</div></div>
+      <div class="stat" data-reveal style="--rd:80ms"><div class="stat-value">2-step</div><div class="stat-label">Vouch verification</div></div>
+      <div class="stat" data-reveal style="--rd:160ms"><div class="stat-value">100%</div><div class="stat-label">Roles reviewed by hand</div></div>
+      <div class="stat" data-reveal style="--rd:240ms"><div class="stat-value">Free</div><div class="stat-label">For staff and servers</div></div>
+    </div>
+  </section>
+
+  <!-- SECTION 4 · CTA + FOOTER -->
+  <section class="section cta" id="cta">
+    <div class="cta-card">
+      <img class="cta-logo" src="/logo.png" alt="" width="64" height="64" data-reveal>
+      <span class="eyebrow" data-reveal style="--rd:60ms">Ready when you are</span>
+      <h2 data-reveal style="--rd:140ms">Your next staff role starts with proof</h2>
+      <p data-reveal style="--rd:220ms">Make your card in a few minutes. Free for staff, free for servers, and no bot required.</p>
+      <div class="hero-actions" data-reveal style="--rd:300ms">
+        <a class="btn btn-primary" href="/signup">Create your card <svg class="ico arrow"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-outline" href="#features">Add the vouch panel</a>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <div class="footer-brand">
+        <a class="brand" href="#top"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+        <p>The verified staff card for Discord. Your history, proven.</p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col"><h4>Product</h4><a href="#features">Features</a><a href="#how">How it works</a><a href="#servers">For servers</a></div>
+        <div class="footer-col"><h4>Company</h4><a href="#cta">About</a><a href="#cta">Team</a><a href="#cta">Contact</a></div>
+        <div class="footer-col"><h4>Legal</h4><a href="#cta">Privacy</a><a href="#cta">Terms</a><a href="#cta">Verification policy</a></div>
+      </div>
+    </footer>
+    <p class="copyright">© <span id="year">2026</span> StaffCard. Built for Discord staff.</p>
+  </section>
+</div>
+
+<script type="module">
+document.getElementById('year').textContent = new Date().getFullYear();
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- reveal ---------- */
+const revealEls = document.querySelectorAll('[data-reveal]');
+if (reduced || !('IntersectionObserver' in window)) {
+  revealEls.forEach(el => el.classList.add('in'));
+} else {
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }, { threshold: 0.18, rootMargin: '0px 0px -8% 0px' });
+  revealEls.forEach(el => io.observe(el));
+}
+
+/* ---------- Lenis ---------- */
+if (!reduced) {
+  import('https://unpkg.com/lenis@1.3.23/dist/lenis.mjs').then(({ default: Lenis }) => {
+    const lenis = new Lenis({ duration: 1.15, smoothWheel: true, touchMultiplier: 1.5 });
+    const raf = t => { lenis.raf(t); requestAnimationFrame(raf); };
+    requestAnimationFrame(raf);
+    document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', ev => {
+      const id = a.getAttribute('href'); if (id.length < 2) return;
+      const target = document.querySelector(id); if (!target) return;
+      ev.preventDefault(); lenis.scrollTo(id === '#top' ? 0 : target, { offset: -10 });
+    }));
+  }).catch(() => {});
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader.js';
+import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ASSET_BASE_URL = 'https://api.getlayers.ai/storage/v1/object/public/public/assets/ascend-d9857ad1f2';
+const PLANET_GLB = `${ASSET_BASE_URL}/planet.glb`;
+const PLANET_LIGHTS_GLB = `${ASSET_BASE_URL}/planet-lights.glb`;
+const PLANET_CLOUDS_PNG = `${ASSET_BASE_URL}/planet-clouds.png`;
+
+/* StaffCard palette: violet rim, glow and flames to match the S mark */
+const CONFIG = {
+  rimColor:'#d4c6ff', rimPower:2.4, nightLights:10, terrainDepth:0.33, terrainShade:1.3,
+  oceanGlint:0.45, oceanDeep:0.12, oceanFlow:3, oceanFlowSpeed:0.8, oceanFlowScale:2.1,
+  glowColor:'#6a3cff', glowIntensity:2.1, planetRadius:1.95, spin:0.03, initRotation:2.07,
+  tilt:0.37, autoRotate:0,
+  cloud1Height:1.005, cloud1Opacity:0.6, cloud1Spin:0.06,
+  cloud2Height:1.03, cloud2Opacity:0.5, cloud2Spin:0.14,
+  cloud3Height:1.075, cloud3Opacity:0.5, cloud3Spin:0.1,
+  bgColor:'#0b0720', flameColor:'#6a3cff', flameColor2:'#d4c6ff', flameAmt:0.15,
+  atmoColor:'#bda8ff', atmoCount:320, atmoSize:22, atmoSpeed:0.8,
+  starColor:'#e2d9ff', starCount:1400, starSize:1.6, starFlicker:1,
+  markerColor:'#c9b8ff', markerCount:60, markerSize:16, markerSpeed:0.5,
+};
+const LAYERS = { NONE:0, TORUS_SCENE:1, BLOOM_SCENE:2, ENTIRE_SCENE:3 };
+
+const Lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const hexToVec3 = hex => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
+function sample(stops, p) {
+  if (p <= stops[0].p) return stops[0].v;
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i], b = stops[i + 1];
+    if (p <= b.p) { let t = (p - a.p) / (b.p - a.p); t = t * t * (3 - 2 * t); return Lerp(a.v, b.v, t); }
+  }
+  return stops[stops.length - 1].v;
+}
+
+const SNOISE = `
+vec4 permute(vec4 x){return mod(((x*34.0)+1.0)*x, 289.0);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159 - 0.85373472095314 * r;}
+float snoise(vec3 v){
+  const vec2 C = vec2(1.0/6.0, 1.0/3.0); const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i = floor(v + dot(v, C.yyy)); vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz); vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy); vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + 1.0 * C.xxx; vec3 x2 = x0 - i2 + 2.0 * C.xxx; vec3 x3 = x0 - 1.0 + 3.0 * C.xxx;
+  i = mod(i, 289.0);
+  vec4 p = permute(permute(permute(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 1.0/7.0; vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z *ns.z);
+  vec4 x_ = floor(j * ns.z); vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ *ns.x + ns.yyyy; vec4 y = y_ *ns.x + ns.yyyy; vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy); vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0)*2.0 + 1.0; vec4 s1 = floor(b1)*2.0 + 1.0; vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy; vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
+  vec3 p0 = vec3(a0.xy,h.x); vec3 p1 = vec3(a0.zw,h.y); vec3 p2 = vec3(a1.xy,h.z); vec3 p3 = vec3(a1.zw,h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2, p2), dot(p3,p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.5 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0); m = m * m;
+  return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+}`;
+
+const canvas = document.querySelector('.planet-canvas');
+let renderer;
+try {
+  renderer = new THREE.WebGL1Renderer({ canvas, antialias: true });
+} catch (e) { canvas.style.display = 'none'; throw e; }
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(DPR);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(0, 0, 8);
+camera.layers.enable(LAYERS.TORUS_SCENE); camera.layers.enable(LAYERS.BLOOM_SCENE); camera.layers.enable(LAYERS.ENTIRE_SCENE);
+scene.add(camera);
+
+const amb = new THREE.AmbientLight(0xffffff, 1.8);
+const dir = new THREE.DirectionalLight(0xffffff, 0.8); dir.position.set(0, 10, 2);
+// lights must be visible to every pass, or the planet renders unlit in the torus pass
+amb.layers.enableAll(); dir.layers.enableAll();
+scene.add(amb, dir);
+
+const setLayer = (obj, layer) => obj.traverse(o => o.layers.set(layer));
+
+/* composers */
+const W = () => innerWidth, H = () => innerHeight;
+const torusComposer = new EffectComposer(renderer);
+torusComposer.renderToScreen = false;
+torusComposer.addPass(new RenderPass(scene, camera));
+torusComposer.addPass(new ShaderPass(GammaCorrectionShader));
+torusComposer.addPass(new UnrealBloomPass(new THREE.Vector2(W(), H()), 0.22, 0.2, 0));
+torusComposer.addPass(new ShaderPass(CopyShader));
+
+const bloomComposer = new EffectComposer(renderer);
+bloomComposer.renderToScreen = false;
+bloomComposer.addPass(new RenderPass(scene, camera));
+bloomComposer.addPass(new UnrealBloomPass(new THREE.Vector2(W(), H()), 0.5, 0.6, 0));
+bloomComposer.addPass(new ShaderPass(GammaCorrectionShader));
+
+const FinalPass = {
+  uniforms: {
+    iTime:{value:0}, tDiffuse:{value:null}, torusTexture:{value:null}, bloomTexture:{value:null}, haloTexture:{value:null},
+    uBg:{value:hexToVec3(CONFIG.bgColor)}, uFlameA:{value:hexToVec3(CONFIG.flameColor)},
+    uFlameB:{value:hexToVec3(CONFIG.flameColor2)}, uFlameAmt:{value:CONFIG.flameAmt},
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform float iTime; uniform sampler2D tDiffuse; uniform sampler2D bloomTexture; uniform sampler2D torusTexture; uniform sampler2D haloTexture;
+    uniform vec3 uBg; uniform vec3 uFlameA; uniform vec3 uFlameB; uniform float uFlameAmt;
+    varying vec2 vUv;
+    vec3 warp3d(vec3 pos, float t){ float curv=.8,a=1.9,b=0.7; pos*=2.;
+      pos.x+=curv*sin(t+a*pos.y)+t*b; pos.y+=curv*cos(t+a*pos.x);
+      pos.y+=curv*sin(t+a*pos.z)+t*b; pos.z+=curv*cos(t+a*pos.y);
+      pos.z+=curv*sin(t+a*pos.x)+t*b; pos.x+=curv*cos(t+a*pos.z);
+      return 0.5+0.5*cos(pos.xyz+vec3(1,2,4)); }
+    void main(){
+      vec2 uv = 2.*vUv - 1.;
+      vec3 w = pow(warp3d(vec3(uv.x, sin(uv.y), uv.y), iTime*1.5), vec3(1.5));
+      vec3 flame = 1.5*uFlameA*w.x; flame*=w.y; flame += uFlameB*w.z;
+      flame *= smoothstep(0.25, 1., abs(uv.y));
+      float md = smoothstep(-0.7, 1., -uv.y*uv.x); flame *= md*md;
+      vec3 bg = uBg * (1.0 - 0.4 * length(uv));
+      vec3 halo = texture2D(haloTexture, vUv).xyz;
+      gl_FragColor = vec4(bg + flame*uFlameAmt + texture2D(bloomTexture, vUv).xyz + texture2D(torusTexture, vUv).xyz + texture2D(tDiffuse, vUv).xyz + halo, 1.);
+      // tiny dither so the violet halo doesn't band into rings
+      gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 128.0;
+    }`,
+};
+const finalComposer = new EffectComposer(renderer);
+finalComposer.addPass(new RenderPass(scene, camera));
+const finalPass = new ShaderPass(FinalPass);
+finalPass.uniforms.bloomTexture.value = bloomComposer.renderTarget1.texture;
+finalPass.uniforms.torusTexture.value = torusComposer.renderTarget1.texture;
+finalComposer.addPass(finalPass);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.06; controls.enablePan = false;
+controls.enabled = false; controls.autoRotate = true; controls.autoRotateSpeed = CONFIG.autoRotate;
+controls.minDistance = 3.5; controls.maxDistance = 16; controls.target.set(0, 0, 0);
+
+/* scroll choreography */
+const STOPS_X = [{p:0,v:0},{p:0.32,v:-3.1},{p:0.64,v:3.2},{p:1,v:0}];
+const STOPS_Y = [{p:0,v:-4.5},{p:0.32,v:0.55},{p:0.64,v:0.45},{p:1,v:0.15}];
+const STOPS_S = [{p:0,v:2.15},{p:0.32,v:1.0},{p:0.64,v:0.92},{p:1,v:1.12}];
+
+const worldGroup = new THREE.Group();
+const planetGroup = new THREE.Group(); planetGroup.rotation.z = CONFIG.tilt;
+const cloudGroup = new THREE.Group(); cloudGroup.rotation.z = CONFIG.tilt; cloudGroup.visible = false;
+worldGroup.add(planetGroup, cloudGroup);
+worldGroup.position.set(STOPS_X[0].v, STOPS_Y[0].v, 0);
+worldGroup.scale.setScalar(STOPS_S[0].v);
+scene.add(worldGroup);
+
+const res = new THREE.Vector2(innerWidth * DPR, innerHeight * DPR);
+
+/* atmosphere halo */
+const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uGlow: { value: hexToVec3(CONFIG.glowColor) }, uIntensity: { value: CONFIG.glowIntensity } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform vec3 uGlow; uniform float uIntensity; varying vec2 vUv;
+    void main(){ float d = length(vUv - 0.5) * 2.0; float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.2);
+      // dither before the gamma pass, which would otherwise stretch 8-bit steps into visible rings
+      float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      a = max(a + n * 0.012 * step(0.0005, a), 0.0);
+      gl_FragColor = vec4(uGlow * a * uIntensity, a); }`,
+}));
+glowMesh.scale.setScalar(CONFIG.planetRadius * 2.3);
+glowMesh.renderOrder = -1;
+// same pass as the planet, so the planet's depth hides the halo's centre and only the rim glows
+setLayer(glowMesh, LAYERS.TORUS_SCENE);
+worldGroup.add(glowMesh);
+
+/* ambient motes */
+const atmo = (() => {
+  const n = CONFIG.atmoCount, pos = new Float32Array(n * 3), size = new Float32Array(n), seed = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    pos[i*3] = Math.random()*2-1; pos[i*3+1] = Math.random()*2-1; pos[i*3+2] = Math.random()*2-1;
+    size[i] = CONFIG.atmoSize * (0.4 + Math.random()); seed[i] = Math.random();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uRes: { value: res }, uColor: { value: hexToVec3(CONFIG.atmoColor) } },
+    vertexShader: `attribute float size; attribute float seed; uniform float uTime; uniform vec2 uRes;
+      varying float vA;
+      vec3 warp(vec3 p, float t){ float c=0.9,a=1.9,b=0.02,s=0.05; p*=2.;
+        p.x+=c*sin(s*t+a*p.y)+t*b; p.y+=c*cos(s*t+a*p.x); p.y+=c*sin(s*t+a*p.z)+t*b;
+        p.z+=c*cos(s*t+a*p.y); p.z+=c*sin(s*t+a*p.x)+t*b; p.x+=c*cos(s*t+a*p.z);
+        return cos(p+vec3(1,2,4)); }
+      void main(){
+        vec3 v = position*4.0 + warp(position, uTime)*1.2;
+        vec4 mv = modelViewMatrix * vec4(v, 1.0);
+        float r = length(v); float farF = 1.0 - smoothstep(5.0, 6.5, r); float nearF = smoothstep(0.0, 0.5, -mv.z);
+        vA = farF * nearF;
+        gl_PointSize = size * uRes.y / 900.0 / -mv.z; gl_PointSize = max(gl_PointSize, 1.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uColor; varying float vA;
+      void main(){ vec2 p = gl_PointCoord - 0.5; float l = length(p); if (l > 0.5) discard;
+        float tex = smoothstep(0.5, 0.0, l); gl_FragColor = vec4(uColor * tex, tex * vA * 0.55); }`,
+  });
+  const pts = new THREE.Points(g, m);
+  pts.frustumCulled = false;
+  pts.onBeforeRender = () => {
+    m.uniforms.uTime.value = performance.now() / 1000 * CONFIG.atmoSpeed * 8;
+    pts.position.copy(camera.position);
+  };
+  setLayer(pts, LAYERS.BLOOM_SCENE);
+  scene.add(pts);
+  return m;
+})();
+
+/* starfield */
+let starTime = 0;
+const stars = (() => {
+  const n = CONFIG.starCount, pos = new Float32Array(n * 3), seed = new Float32Array(n), bright = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u*u);
+    pos[i*3] = 90 * r * Math.cos(th); pos[i*3+1] = 90 * u; pos[i*3+2] = 90 * r * Math.sin(th);
+    seed[i] = Math.random() * 100; bright[i] = 0.35 + Math.random() * 0.65;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+  g.setAttribute('bright', new THREE.BufferAttribute(bright, 1));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+    uniforms: { uTime:{value:0}, uSize:{value:CONFIG.starSize}, uFlicker:{value:CONFIG.starFlicker}, uColor:{value:hexToVec3(CONFIG.starColor)}, uRes:{value:res} },
+    vertexShader: `attribute float seed; attribute float bright;
+      uniform float uTime; uniform float uSize; uniform float uFlicker; uniform vec2 uRes;
+      varying float vTw;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float tw = 0.6 + 0.4 * sin(uTime * uFlicker + seed);
+        vTw = bright * tw;
+        gl_PointSize = max(uSize * uRes.y / 900.0 * (90.0 / max(-mv.z, 1.0)), 1.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uColor; varying float vTw;
+      void main(){ vec2 p = gl_PointCoord - 0.5; float l = length(p); if (l > 0.5) discard;
+        float core = smoothstep(0.5, 0.0, l); gl_FragColor = vec4(uColor, core * vTw); }`,
+  });
+  const pts = new THREE.Points(g, m);
+  pts.frustumCulled = false;
+  setLayer(pts, LAYERS.BLOOM_SCENE);
+  scene.add(pts);
+  return m;
+})();
+
+/* clouds */
+let cloudTime = 0;
+const cloudTimeU = { value: 0 };
+const cloudLayers = [
+  { h: CONFIG.cloud1Height, o: CONFIG.cloud1Opacity, s: 'cloud1Spin', ry: 0.0, phase: 0.0 },
+  { h: CONFIG.cloud2Height, o: CONFIG.cloud2Opacity, s: 'cloud2Spin', ry: 2.2, phase: 13.0 },
+  { h: CONFIG.cloud3Height, o: CONFIG.cloud3Opacity, s: 'cloud3Spin', ry: 4.3, phase: 27.0 },
+];
+const cloudMeshes = [];
+new THREE.TextureLoader().load(PLANET_CLOUDS_PNG, tex => {
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(5, 5);
+  for (const layer of cloudLayers) {
+    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false });
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { uTime: cloudTimeU, noiseScale: { value: 20 }, uSpeedX: { value: 1 }, uSpeedY: { value: 2 }, uSpeedZ: { value: 2 }, uOpacity: { value: layer.o }, uPhase: { value: layer.phase } });
+      sh.vertexShader = 'varying vec2 vCloudUv;\n' + sh.vertexShader.replace('void main() {', 'void main() {\nvCloudUv = uv;');
+      sh.fragmentShader = `uniform float uTime; uniform float noiseScale; uniform float uSpeedX; uniform float uSpeedY; uniform float uSpeedZ; uniform float uOpacity; uniform float uPhase;
+varying vec2 vCloudUv;
+${SNOISE}
+` + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+gl_FragColor.rgb = vec3(1.0);
+float cloudNoise = snoise(vec3(vCloudUv.x * noiseScale + uTime * uSpeedX + uPhase, vCloudUv.y * noiseScale - uTime * uSpeedY + uPhase, uTime * uSpeedZ + uPhase));
+float cloudNdv = max(dot(normalize(vNormal), normalize(vViewPosition)), 0.0);
+float cloudEdge = pow(1.0 - cloudNdv, 3.0);
+float cloudMod = mix(cloudNoise, 1.0, cloudEdge);
+float cloudNdl = dot(normalize(vNormal), normalize(vec3(-0.9, 0.18, 0.4)));
+float cloudDay = 1.0 - smoothstep(0.30, -0.30, cloudNdl) * 0.9;
+gl_FragColor.a *= cloudMod * uOpacity * cloudDay;`);
+    };
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(CONFIG.planetRadius * layer.h, 64, 64), mat);
+    mesh.rotation.y = layer.ry; mesh.renderOrder = 2; mesh.userData.spinKey = layer.s;
+    setLayer(mesh, LAYERS.TORUS_SCENE);
+    cloudGroup.add(mesh); cloudMeshes.push(mesh);
+  }
+});
+
+/* planet */
+let planetTime = 0, markerTime = 0;
+const planetTimeU = { value: 0 };
+let markerMat = null;
+let entryStart = -1;
+const ENTRY_DUR = 1.9, ENTRY_START_Y = -6.5;
+
+const draco = new DRACOLoader();
+draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.5/');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(draco);
+const firstMesh = root => { let m = null; root.traverse(o => { if (!m && o.isMesh) m = o; }); return m; };
+
+gltfLoader.load(PLANET_LIGHTS_GLB, lightsGltf => {
+  const nightTex = firstMesh(lightsGltf.scene).material.map;
+  gltfLoader.load(PLANET_GLB, gltf => {
+    const mesh = firstMesh(gltf.scene);
+    mesh.removeFromParent();
+    mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0);
+    mesh.geometry.computeBoundingSphere();
+    const bs = mesh.geometry.boundingSphere;
+    mesh.geometry.translate(-bs.center.x, -bs.center.y, -bs.center.z);
+    mesh.scale.setScalar(CONFIG.planetRadius / bs.radius);
+    const mat = mesh.material.clone();
+    mat.metalness = 0; mat.roughness = 1; mat.envMapIntensity = 0;
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, {
+        time: planetTimeU, noiseScale: { value: 30 }, speedX: { value: 1.5 }, speedY: { value: 2.0 }, speedZ: { value: 2.5 },
+        rimColor: { value: hexToVec3(CONFIG.rimColor) }, rimPower: { value: CONFIG.rimPower },
+        nightBlendTexture: { value: nightTex }, nightLights: { value: CONFIG.nightLights },
+        terrainDepth: { value: CONFIG.terrainDepth }, terrainShade: { value: CONFIG.terrainShade },
+        oceanGlint: { value: CONFIG.oceanGlint }, oceanDeep: { value: CONFIG.oceanDeep },
+        oceanFlow: { value: CONFIG.oceanFlow }, oceanFlowSpeed: { value: CONFIG.oceanFlowSpeed }, oceanFlowScale: { value: CONFIG.oceanFlowScale },
+      });
+      sh.vertexShader = 'varying vec2 vCustomUv;\n' + sh.vertexShader.replace('void main() {', 'void main() {\nvCustomUv = uv;');
+      sh.fragmentShader = `uniform float time; uniform float noiseScale; uniform float speedX; uniform float speedY; uniform float speedZ;
+uniform vec3 rimColor; uniform float rimPower; uniform sampler2D nightBlendTexture; uniform float nightLights;
+uniform float terrainDepth; uniform float terrainShade; uniform float oceanGlint; uniform float oceanDeep;
+uniform float oceanFlow; uniform float oceanFlowSpeed; uniform float oceanFlowScale;
+varying vec2 vCustomUv;
+${SNOISE}
+` + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+vec3 normalizedNormal = normalize(vNormal);
+vec3 viewDir = normalize(vViewPosition);
+float rim = 1.0 - max(dot(viewDir, normalizedNormal), 0.0);
+rim = pow(rim, rimPower); rim = pow(rim, 1.5); rim *= 0.7;
+vec3 currentColor = gl_FragColor.rgb;
+float blueDom = currentColor.b - max(currentColor.r, currentColor.g);
+float waterMask = clamp(smoothstep(-0.005, 0.03, blueDom), 0.0, 1.0);
+float shimmer = snoise(vec3(vCustomUv.x * noiseScale + time * speedX, vCustomUv.y * noiseScale - time * speedY, time * speedZ));
+gl_FragColor.rgb += waterMask * shimmer * 0.025;
+float fT = time * oceanFlowSpeed * 4.0;
+float fS = 4.0 * oceanFlowScale;
+float warp = snoise(vec3(vCustomUv.x * fS - fT * 0.5, vCustomUv.y * fS + fT * 0.4, fT * 0.5));
+float flow = snoise(vec3(vCustomUv.x * fS * 2.0 + fT * 0.6 + warp, vCustomUv.y * fS * 2.0 - fT * 0.5, fT * 0.7));
+flow = warp * 0.6 + flow * 0.4;
+gl_FragColor.rgb += waterMask * flow * 0.12 * oceanFlow;
+gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.01, 0.06, 0.16), waterMask * oceanDeep);
+vec3 finalColor = mix(gl_FragColor.rgb, rimColor, rim);
+gl_FragColor = vec4(finalColor, 1.0);
+vec3 surfPos = -vViewPosition;
+float terrH = dot(texture2D(map, vCustomUv).rgb, vec3(0.299, 0.587, 0.114));
+vec3 sigX = dFdx(surfPos), sigY = dFdy(surfPos);
+vec3 vR1 = cross(sigY, normalizedNormal), vR2 = cross(normalizedNormal, sigX);
+float fDet = dot(sigX, vR1);
+vec3 vGrad = sign(fDet) * (dFdx(terrH) * vR1 + dFdy(terrH) * vR2);
+vec3 bumpedNormal = normalize(abs(fDet) * normalizedNormal - terrainDepth * vGrad);
+vec3 shadeNormal = mix(bumpedNormal, normalizedNormal, waterMask);
+vec3 cityLights = texture2D(nightBlendTexture, vCustomUv).rgb * gl_FragColor.rgb * nightLights;
+vec3 viewSunDir = normalize(vec3(-0.9, 0.18, 0.4));
+float ndl = dot(normalizedNormal, viewSunDir);
+float dayAmt = smoothstep(-0.05, 0.35, ndl);
+float relief = dot(shadeNormal, viewSunDir) - ndl;
+gl_FragColor.rgb *= clamp(1.0 + relief * terrainShade * dayAmt, 0.55, 1.6);
+float nightFactor  = smoothstep(0.18, -0.30, ndl);
+float lightsFactor = smoothstep(0.30, -0.35, ndl);
+gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.08, nightFactor);
+gl_FragColor.rgb += cityLights * lightsFactor;
+vec3 halfDir = normalize(viewSunDir + viewDir);
+float ripple = snoise(vec3(vCustomUv * 240.0, time * 4.0));
+float ndh = max(dot(normalizedNormal, halfDir) + ripple * 0.02, 0.0);
+float glint = pow(ndh, 140.0);
+gl_FragColor.rgb += glint * waterMask * dayAmt * oceanGlint * vec3(1.0, 0.97, 0.88);`);
+    };
+    mesh.material = mat;
+    setLayer(mesh, LAYERS.TORUS_SCENE);
+    planetGroup.add(mesh);
+    cloudGroup.visible = true;
+    try { addMarkers(mesh); } catch (e) { console.warn('markers skipped', e); }
+    entryStart = reduced ? -2 : performance.now() / 1000;
+  });
+});
+
+function addMarkers(mesh) {
+  const img = mesh.material.map && mesh.material.map.image;
+  if (!img) return;
+  const cw = Math.min(img.width, 1024), ch = Math.round(cw * img.height / img.width);
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, cw, ch);
+  const px = cx.getImageData(0, 0, cw, ch).data;
+  const geo = mesh.geometry, P = geo.attributes.position, UV = geo.attributes.uv, idx = geo.index;
+  const triCount = idx ? idx.count / 3 : P.count / 3;
+  const vi = (t, k) => idx ? idx.getX(t * 3 + k) : t * 3 + k;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const cum = new Float32Array(triCount); let total = 0;
+  for (let t = 0; t < triCount; t++) {
+    a.fromBufferAttribute(P, vi(t, 0)); b.fromBufferAttribute(P, vi(t, 1)); c.fromBufferAttribute(P, vi(t, 2));
+    total += b.sub(a).cross(c.sub(a)).length() * 0.5; cum[t] = total;
+  }
+  const flipY = mesh.material.map.flipY;
+  const out = [], seeds = [];
+  let guard = 0;
+  while (out.length / 3 < CONFIG.markerCount && guard++ < 40000) {
+    const r = Math.random() * total; let lo = 0, hi = triCount - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < r) lo = mid + 1; else hi = mid; }
+    let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const w = 1 - u - v, i0 = vi(lo, 0), i1 = vi(lo, 1), i2 = vi(lo, 2);
+    const tu = UV.getX(i0) * w + UV.getX(i1) * u + UV.getX(i2) * v;
+    const tv = UV.getY(i0) * w + UV.getY(i1) * u + UV.getY(i2) * v;
+    const x = Math.floor(((tu % 1) + 1) % 1 * (cw - 1));
+    const yy = ((tv % 1) + 1) % 1; const y = Math.floor((flipY ? 1 - yy : yy) * (ch - 1));
+    const o = (y * cw + x) * 4, cr = px[o], cg = px[o + 1], cb = px[o + 2];
+    if (cb > cr + 6 && cb > cg + 6) continue; // ocean
+    a.fromBufferAttribute(P, i0).multiplyScalar(w)
+      .add(b.fromBufferAttribute(P, i1).multiplyScalar(u))
+      .add(c.fromBufferAttribute(P, i2).multiplyScalar(v)).multiplyScalar(1.012);
+    out.push(a.x, a.y, a.z); seeds.push(Math.random());
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  g.setAttribute('seed', new THREE.Float32BufferAttribute(seeds, 1));
+  markerMat = new THREE.ShaderMaterial({
+    transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime:{value:0}, uColor:{value:hexToVec3(CONFIG.markerColor)}, uSize:{value:CONFIG.markerSize}, uSpeed:{value:CONFIG.markerSpeed}, uRes:{value:res} },
+    vertexShader: `attribute float seed; uniform float uSize; uniform vec2 uRes;
+      varying float vSeed; varying float vFade;
+      void main(){
+        vSeed = seed;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 vn = normalize(normalMatrix * normalize(position));
+        vec3 vd = normalize(-mv.xyz);
+        vFade = smoothstep(0.15, 0.5, dot(vn, vd));
+        gl_PointSize = max(uSize * uRes.y / 900.0 * (7.0 / max(-mv.z, 1.0)), 2.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uTime; uniform float uSpeed;
+      varying float vSeed; varying float vFade;
+      void main(){
+        if (vFade <= 0.001) discard;
+        vec2 p = gl_PointCoord - 0.5;
+        float d = length(p) * 2.0;
+        if (d > 1.0) discard;
+        float core = smoothstep(0.30, 0.0, d) * 1.2;
+        float ph = fract(uTime * uSpeed + vSeed);
+        float ring = smoothstep(0.07, 0.0, abs(d - ph)) * (1.0 - ph);
+        gl_FragColor = vec4(uColor, clamp(core + ring, 0.0, 1.0) * vFade);
+      }`,
+  });
+  const pts = new THREE.Points(g, markerMat);
+  pts.frustumCulled = false;
+  setLayer(pts, LAYERS.TORUS_SCENE);
+  mesh.add(pts);
+}
+
+/* resize */
+function onResize() {
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  for (const c of [torusComposer, bloomComposer, finalComposer]) { c.setPixelRatio(DPR); c.setSize(w, h); }
+  res.set(w * DPR, h * DPR);
+}
+addEventListener('resize', onResize);
+onResize();
+
+/* loop */
+let curP = 0, curX = STOPS_X[0].v, curY = STOPS_Y[0].v, curS = STOPS_S[0].v, spinPhase = 0;
+let last = performance.now() / 1000;
+function frame() {
+  const now = performance.now() / 1000;
+  const dt = Math.min(now - last, 0.05); last = now;
+  const max = document.documentElement.scrollHeight - innerHeight;
+  const pTarget = clamp(max > 0 ? scrollY / max : 0, 0, 1);
+  curP += (pTarget - curP) * Math.min(1, dt * 4.5);
+  const sideScale = clamp(innerWidth / 1200, 0.5, 1);
+  const k = Math.min(1, dt * 3.2);
+  curX += (sample(STOPS_X, curP) * sideScale - curX) * k;
+  curY += (sample(STOPS_Y, curP) - curY) * k;
+  curS += (sample(STOPS_S, curP) - curS) * k;
+
+  let entryY = ENTRY_START_Y;
+  if (entryStart === -2) entryY = 0;
+  else if (entryStart >= 0) { const t = clamp((now - entryStart) / ENTRY_DUR, 0, 1); entryY = ENTRY_START_Y * (1 - (1 - Math.pow(1 - t, 3))); }
+  worldGroup.position.set(curX, curY + entryY, 0);
+  worldGroup.scale.setScalar(curS);
+
+  spinPhase += dt * CONFIG.spin;
+  planetGroup.rotation.y = CONFIG.initRotation + spinPhase + curP * Math.PI * 1.6;
+  for (const m of cloudMeshes) m.rotation.y += dt * CONFIG[m.userData.spinKey];
+  glowMesh.quaternion.copy(camera.quaternion);
+
+  planetTime += dt / 12; planetTimeU.value = planetTime;
+  cloudTime += dt / 20; cloudTimeU.value = cloudTime;
+  starTime += dt; stars.uniforms.uTime.value = starTime;
+  markerTime += dt; if (markerMat) markerMat.uniforms.uTime.value = markerTime;
+  finalPass.uniforms.iTime.value = now * CONFIG.atmoSpeed * 8 * 0.02;
+  controls.update();
+
+  camera.layers.set(LAYERS.TORUS_SCENE); torusComposer.render();
+  camera.layers.set(LAYERS.BLOOM_SCENE); bloomComposer.render();
+  camera.layers.set(LAYERS.ENTIRE_SCENE); finalComposer.render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit your card · StaffCard</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05040f">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<nav class="nav">
+  <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+  <div class="nav-right"><span id="who" class="pc-handle"></span><a class="link-btn" href="/api/auth/logout">Sign out</a></div>
+</nav>
+
+<p class="loading" id="loading">Loading your card…</p>
+
+<main class="editor" id="app" hidden>
+  <div class="editor-head">
+    <div>
+      <span class="eyebrow">Step 3 of 3</span>
+      <h1 class="title">Edit your card</h1>
+    </div>
+    <span class="status-chip" id="status"><i></i><span>Draft</span></span>
+  </div>
+
+  <form class="form" id="form" novalidate>
+    <section>
+      <h2>Identity</h2>
+      <div class="avatar-edit">
+        <img id="avatarImg" alt="Your avatar" width="64" height="64">
+        <div class="btns">
+          <label class="btn btn-outline btn-sm" for="avatarFile">Upload photo</label>
+          <input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp" class="sr">
+          <button type="button" class="btn btn-ghost btn-sm" id="useDiscord">Use Discord avatar</button>
+        </div>
+      </div>
+      <label class="field"><span>Display name <small data-count="displayName"></small></span><input class="input" name="displayName" maxlength="32" required></label>
+      <label class="field"><span>Headline <small data-count="headline"></small></span><input class="input" name="headline" maxlength="60" placeholder="Moderator & community manager"></label>
+      <label class="field"><span>Availability</span>
+        <select class="select" name="availability">
+          <option value="open">Open to roles</option>
+          <option value="paid">Paid work only</option>
+          <option value="busy">Limited availability</option>
+          <option value="unavailable">Not available</option>
+        </select>
+      </label>
+    </section>
+
+    <section>
+      <h2>About</h2>
+      <label class="field"><span>Bio <small data-count="bio"></small></span><textarea class="textarea" name="bio" maxlength="600" placeholder="What you do, what servers you've helped, how you like to work."></textarea></label>
+      <div class="field"><span>Specialties <small>Up to 8 · press Enter to add</small></span>
+        <div class="tag-input" id="tags"><input id="tagInput" maxlength="24" placeholder="Moderation, Tickets, Events…" aria-label="Add a specialty"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Staff history <small>Up to 15 roles</small></h2>
+      <p class="fine" style="margin:0">New roles show as Unverified. StaffCard's team checks them with the server before they get a Verified badge.</p>
+      <div class="repeat" id="roles"></div>
+      <button type="button" class="btn btn-outline btn-sm" id="addRole">+ Add a role</button>
+    </section>
+
+    <section>
+      <h2>Links <small>Up to 5</small></h2>
+      <div class="repeat" id="links"></div>
+      <button type="button" class="btn btn-outline btn-sm" id="addLink">+ Add a link</button>
+    </section>
+
+    <div class="actionbar">
+      <span class="msg" id="msg" role="status" aria-live="polite">All changes are private until you publish.</span>
+      <button type="button" class="btn btn-ghost" id="save">Save draft</button>
+      <button type="button" class="btn btn-primary" id="publish">Publish</button>
+    </div>
+  </form>
+
+  <aside class="preview">
+    <div class="share" id="share" hidden>
+      <code id="shareUrl"></code>
+      <button type="button" class="btn btn-primary btn-sm" id="copy">Copy link</button>
+      <a class="btn btn-ghost btn-sm" id="open" target="_blank" rel="noopener">Open</a>
+    </div>
+    <div class="preview-label"><span>Live preview</span><button type="button" class="link-btn" id="unpublish" hidden>Unpublish</button></div>
+    <div id="preview"></div>
+  </aside>
+</main>
+
+<template id="roleTpl">
+  <div class="repeat-item">
+    <header><em></em><button type="button" class="remove">Remove</button></header>
+    <div class="row2">
+      <label class="field"><span>Server</span><input class="input" data-k="server" maxlength="40" placeholder="Emberfall SMP"></label>
+      <label class="field"><span>Role</span><input class="input" data-k="role" maxlength="40" placeholder="Moderator"></label>
+    </div>
+    <div class="row2">
+      <label class="field"><span>Started</span><input class="input" type="month" data-k="start"></label>
+      <label class="field"><span>Ended</span><input class="input" type="month" data-k="end"></label>
+    </div>
+    <label class="check"><input type="checkbox" data-k="current"> I still have this role</label>
+    <label class="field"><span>Server members <small>optional</small></span><input class="input" type="number" min="0" inputmode="numeric" data-k="members" placeholder="41000"></label>
+    <label class="field"><span>What you did <small>optional</small></span><input class="input" data-k="summary" maxlength="240" placeholder="Handled reports and appeals, ran weekly events."></label>
+  </div>
+</template>
+<template id="linkTpl">
+  <div class="repeat-item">
+    <header><span>Link</span><button type="button" class="remove">Remove</button></header>
+    <div class="row2">
+      <label class="field"><span>Label</span><input class="input" data-k="label" maxlength="24" placeholder="Portfolio"></label>
+      <label class="field"><span>URL</span><input class="input" data-k="url" type="url" maxlength="200" placeholder="https://"></label>
+    </div>
+  </div>
+</template>
+
+<script type="module">
+import { LIMITS, cleanContent, renderCard } from '/js/shared.mjs';
+const $ = (id) => document.getElementById(id);
+const form = $('form');
+let me, dirty = false, avatarUrl, discordAvatarUrl;
+const rid = () => 'r' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+let tags = [];
+
+function init() {
+  const c = me.content;
+  avatarUrl = me.user.avatarUrl; discordAvatarUrl = me.user.discordAvatarUrl;
+  $('who').textContent = `@${me.user.handle}`;
+  for (const k of ['displayName', 'headline', 'bio', 'availability']) form.elements[k].value = c[k] || '';
+  tags = [...c.specialties];
+  renderTags();
+  c.roles.forEach(addRole);
+  c.links.forEach(addLink);
+  $('avatarImg').src = avatarUrl;
+  updateStatus();
+  render();
+  $('loading').hidden = true; $('app').hidden = false;
+}
+
+/* ---------- read the form into a content object ---------- */
+function readContent() {
+  const roles = [...$('roles').children].map(el => {
+    const g = k => el.querySelector(`[data-k="${k}"]`);
+    return {
+      id: el.dataset.id, server: g('server').value, role: g('role').value, start: g('start').value,
+      end: g('current').checked ? '' : g('end').value, members: g('members').value ? +g('members').value : null, summary: g('summary').value,
+    };
+  });
+  const links = [...$('links').children].map(el => ({ label: el.querySelector('[data-k="label"]').value, url: el.querySelector('[data-k="url"]').value }));
+  return {
+    displayName: form.elements.displayName.value, headline: form.elements.headline.value, bio: form.elements.bio.value,
+    availability: form.elements.availability.value, specialties: tags, roles, links,
+    avatar: avatarUrl === discordAvatarUrl ? 'discord' : 'custom', avatarVersion: me.content.avatarVersion,
+  };
+}
+
+/* ---------- live preview (same renderer as the public page) ---------- */
+function render() {
+  const { content } = cleanContent(readContent());
+  // Keep in-progress roles visible in the preview even before they're complete.
+  content.roles = readContent().roles.filter(r => r.server || r.role).map(r => ({ ...r, server: r.server || 'Server', role: r.role || 'Role' }));
+  $('preview').innerHTML = renderCard({ profile: { handle: me.user.handle, avatarUrl, content }, verification: me.verification, vouches: me.vouches });
+  for (const el of document.querySelectorAll('[data-count]')) {
+    const k = el.dataset.count; el.textContent = `${form.elements[k].value.length}/${LIMITS[k]}`;
+  }
+  [...$('roles').children].forEach((el, i) => {
+    const st = me.verification.roles?.[el.dataset.id];
+    el.querySelector('header em').textContent = `Role ${i + 1}${st === 'verified' ? ' · Verified' : st === 'in_review' ? ' · In review' : ''}`;
+  });
+  $('addRole').hidden = $('roles').children.length >= LIMITS.roles;
+  $('addLink').hidden = $('links').children.length >= LIMITS.links;
+}
+const changed = () => { dirty = true; setMsg(me.user.status === 'published' ? 'Unsaved changes. Publish to update your live card.' : 'Unsaved changes.'); render(); };
+form.addEventListener('input', changed);
+form.addEventListener('change', changed);
+addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- specialties ---------- */
+function renderTags() {
+  const box = $('tags'), input = $('tagInput');
+  box.querySelectorAll('.tag').forEach(t => t.remove());
+  tags.forEach((t, i) => {
+    const el = document.createElement('span'); el.className = 'tag'; el.textContent = t;
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', `Remove ${t}`);
+    x.onclick = () => { tags.splice(i, 1); renderTags(); changed(); };
+    el.append(x); box.insertBefore(el, input);
+  });
+  input.hidden = tags.length >= LIMITS.specialties;
+}
+$('tagInput').addEventListener('keydown', (e) => {
+  const input = e.currentTarget;
+  if ((e.key === 'Enter' || e.key === ',') && input.value.trim()) {
+    e.preventDefault();
+    const v = input.value.trim().slice(0, LIMITS.specialty);
+    if (!tags.some(t => t.toLowerCase() === v.toLowerCase()) && tags.length < LIMITS.specialties) tags.push(v);
+    input.value = ''; renderTags(); changed(); input.focus();
+  } else if (e.key === 'Backspace' && !input.value && tags.length) { tags.pop(); renderTags(); changed(); }
+  else if (e.key === 'Enter') e.preventDefault();
+});
+
+/* ---------- roles & links ---------- */
+function addRole(r = {}) {
+  const el = $('roleTpl').content.firstElementChild.cloneNode(true);
+  el.dataset.id = r.id || rid();
+  const g = k => el.querySelector(`[data-k="${k}"]`);
+  g('server').value = r.server || ''; g('role').value = r.role || ''; g('start').value = r.start || '';
+  g('end').value = r.end || ''; g('members').value = r.members || ''; g('summary').value = r.summary || '';
+  g('current').checked = !!r.start && !r.end;
+  g('end').disabled = g('current').checked;
+  g('current').addEventListener('change', () => { g('end').disabled = g('current').checked; if (g('current').checked) g('end').value = ''; });
+  el.querySelector('.remove').onclick = () => { el.remove(); changed(); };
+  $('roles').append(el);
+  return el;
+}
+function addLink(l = {}) {
+  const el = $('linkTpl').content.firstElementChild.cloneNode(true);
+  el.querySelector('[data-k="label"]').value = l.label || '';
+  el.querySelector('[data-k="url"]').value = l.url || '';
+  el.querySelector('.remove').onclick = () => { el.remove(); changed(); };
+  $('links').append(el);
+  return el;
+}
+$('addRole').onclick = () => { addRole().querySelector('input').focus(); changed(); };
+$('addLink').onclick = () => { addLink().querySelector('input').focus(); changed(); };
+
+/* ---------- avatar ---------- */
+$('avatarFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  if (file.size > 8_000_000) return setMsg('That image is over 8 MB.', 'bad');
+  setMsg('Uploading photo…');
+  try {
+    const bmp = await createImageBitmap(file);
+    const size = 256, cv = document.createElement('canvas'); cv.width = cv.height = size;
+    const s = Math.min(bmp.width, bmp.height);
+    cv.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+    let blob = await new Promise(r => cv.toBlob(r, 'image/webp', 0.88));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const r = await fetch('/api/avatar', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': blob.type }, body: blob });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Upload failed.');
+    me.content.avatarVersion = data.avatarVersion; me.content.avatar = 'custom';
+    avatarUrl = data.avatarUrl; $('avatarImg').src = avatarUrl;
+    render(); setMsg('Photo updated.', 'ok');
+  } catch (err) { setMsg(err.message || 'That image couldn\'t be read.', 'bad'); }
+});
+$('useDiscord').onclick = () => { avatarUrl = discordAvatarUrl; $('avatarImg').src = avatarUrl; changed(); };
+
+/* ---------- save / publish ---------- */
+function setMsg(text, cls = '') { const m = $('msg'); m.textContent = text; m.className = `msg ${cls}`; }
+async function api(method, url, body) {
+  const r = await fetch(url, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { location.replace('/signup'); throw new Error('Signed out.'); }
+  if (!r.ok) throw new Error(data.error || 'Something went wrong.');
+  return data;
+}
+async function save() {
+  const { errors } = cleanContent(readContent());
+  if (errors.length) throw new Error(errors[0]);
+  me = await api('PUT', '/api/profile', { content: readContent() });
+  dirty = false;
+}
+function busy(btn, on, label) { btn.classList.toggle('busy', on); if (label) btn.textContent = label; }
+$('save').onclick = async () => {
+  busy($('save'), true, 'Saving…');
+  try { await save(); setMsg(me.user.status === 'published' ? 'Saved. Publish to update your live card.' : 'Draft saved.', 'ok'); }
+  catch (e) { setMsg(e.message, 'bad'); }
+  busy($('save'), false, 'Save draft');
+};
+$('publish').onclick = async () => {
+  busy($('publish'), true, 'Publishing…');
+  try {
+    await save();
+    me = await api('POST', '/api/profile', { action: 'publish' });
+    updateStatus(); setMsg('Published. Your card is live.', 'ok');
+    $('share').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (e) { setMsg(e.message, 'bad'); }
+  busy($('publish'), false, me.user.status === 'published' ? 'Update card' : 'Publish');
+};
+$('unpublish').onclick = async () => {
+  if (!confirm('Unpublish your card? The link will stop working until you publish again.')) return;
+  try { me = await api('POST', '/api/profile', { action: 'unpublish' }); updateStatus(); setMsg('Unpublished. Your card is private again.'); }
+  catch (e) { setMsg(e.message, 'bad'); }
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(me.user.url); $('copy').textContent = 'Copied'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('shareUrl')); getSelection().removeAllRanges(); getSelection().addRange(r); $('copy').textContent = 'Press Ctrl+C'; }
+  setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1800);
+};
+function updateStatus() {
+  const live = me.user.status === 'published';
+  $('status').className = `status-chip${live ? ' live' : ''}`;
+  $('status').querySelector('span').textContent = live ? 'Published' : 'Draft';
+  $('share').hidden = !live; $('unpublish').hidden = !live;
+  $('shareUrl').textContent = me.user.url; $('open').href = me.user.url;
+  $('publish').textContent = live ? 'Update card' : 'Publish';
+}
+
+/* ---------- load (last, so every handler above exists) ---------- */
+me = await fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
+if (!me) location.replace('/signup');
+else if (!me.user.handle) location.replace('/claim');
+else init();
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+// Public portfolio: GET /u/:handle
+// Serves published profiles only. Drafts, unknown and reserved handles get the 404 page.
+import { AVAILABILITY, esc, handleKey, handleProblem, renderCard } from '../../public/js/shared.mjs';
+import { avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from '../lib/server.mjs';
+
+const shell = ({ title, description, canonical, image, body, status = 200, noindex = false }) =>
+  new Response(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<meta name="theme-color" content="#05040f">
+${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(canonical)}">`}
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="StaffCard">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
+${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter:card" content="summary">` : ''}
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="app">
+<nav class="nav">
+  <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+  <a class="btn btn-ghost" href="/signup">Create your card</a>
+</nav>
+<main class="profile-main">${body}</main>
+<footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
+</body>
+</html>`, {
+    status,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': status === 200 ? 'public, max-age=0, must-revalidate' : 'no-store',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin',
+    },
+  });
+
+const notFound = () => shell({
+  title: 'Profile not found · StaffCard',
+  description: 'This StaffCard does not exist or is not published.',
+  noindex: true, status: 404,
+  body: `<section class="notfound">
+    <img src="/logo.png" alt="" width="72" height="72">
+    <h1>No card here</h1>
+    <p>This StaffCard doesn't exist or isn't published yet.</p>
+    <a class="btn btn-primary" href="/signup">Create your own card</a>
+  </section>`,
+});
+
+export default async (req, context) => {
+  const raw = context.params.handle || '';
+  const h = handleKey(raw);
+  if (handleProblem(h)) return notFound();
+  if (raw !== h) return new Response(null, { status: 301, headers: { location: `/u/${h}` } });
+
+  const id = await ownerOfHandle(h);
+  if (!id) return notFound();
+  const acc = await loadAccount(id);
+  if (!acc || acc.user.status !== 'published' || acc.user.handle !== h) return notFound();
+
+  const { origin } = siteConfig(req);
+  const c = acc.content;
+  const verified = c.roles.filter((r) => acc.verification.roles?.[r.id] === 'verified').length;
+  const description = [
+    c.headline || 'Discord staff member',
+    `${verified} verified role${verified === 1 ? '' : 's'}`,
+    `${acc.vouches.approved?.length || 0} approved vouches`,
+    (AVAILABILITY[c.availability] || AVAILABILITY.open).label,
+  ].join(' · ');
+  const image = avatarUrl(acc.user, c, origin);
+
+  return shell({
+    title: `${c.displayName} (@${h}) · StaffCard`,
+    description,
+    canonical: urlFor(h, req),
+    image: image.startsWith('http') ? image : `${origin}${image}`,
+    body: renderCard({
+      profile: { handle: h, avatarUrl: image, content: c },
+      verification: acc.verification,
+      vouches: acc.vouches,
+    }),
+  });
+};
+
+export const config = { path: '/u/:handle' };
