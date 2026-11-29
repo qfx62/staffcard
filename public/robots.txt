@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /edit/
+Disallow: /admin/
+Disallow: /welcome/
+Disallow: /api/
+
+Sitemap: https://staffcard.pages.dev/sitemap.xml

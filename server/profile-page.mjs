@@ -1,7 +1,7 @@
 // Public portfolio: GET /u/:handle
 // Serves published profiles only. Drafts, unknown and reserved handles get the 404 page.
 import { AVAILABILITY, esc, handleKey, handleProblem, renderBadgeBlock } from '../public/js/shared.mjs';
-import { avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from './server.mjs';
+import { SECURITY_HEADERS, avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from './server.mjs';
 
 const shell = ({ title, description, canonical, image, body, status = 200, noindex = false }) =>
   new Response(`<!doctype html>
@@ -22,7 +22,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=10">
+<link rel="stylesheet" href="/css/app.css?v=11">
 </head>
 <body class="app">
 <nav class="nav">
@@ -38,8 +38,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': status === 200 ? 'no-cache' : 'no-store',
-      'x-content-type-options': 'nosniff',
-      'referrer-policy': 'strict-origin-when-cross-origin',
+      ...SECURITY_HEADERS,
     },
   });
 

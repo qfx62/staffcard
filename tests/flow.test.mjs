@@ -281,3 +281,14 @@ test('role dates: month, or month with an optional day', async () => {
   assert.equal(fmtMonth('2026-02-20'), '20 Feb 2026');
   assert.equal(fmtMonth('2026-02'), 'Feb 2026');
 });
+
+test('sitemap lists published cards only, pages carry anti-framing headers', async () => {
+  const sitemap = (await import('../server/sitemap.mjs')).default;
+  const xml = await (await sitemap(req('/sitemap.xml'))).text();
+  assert.ok(xml.includes(`${ORIGIN}/privacy/`));
+  assert.ok(xml.includes(`${ORIGIN}/u/tara`), 'published card listed');
+  assert.ok(!xml.includes('/u/roley'), 'draft card not listed');
+  const res = await page(req('/u/tara'), { params: { handle: 'tara' } });
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+});

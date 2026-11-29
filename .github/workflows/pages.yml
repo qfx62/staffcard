@@ -1,5 +1,5 @@
-# Publishes the static site (public/) to GitHub Pages on every push to main.
-# Pages is static only: Discord sign-in, the editor and /u/ profiles need the Netlify functions.
+# The old GitHub Pages preview now only redirects to the live site (staffcard.pages.dev),
+# keeping the path, so old links keep working and nobody lands on a stale copy.
 name: Deploy to GitHub Pages
 
 on:
@@ -27,6 +27,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: gh-pages-redirect
       - id: deployment
         uses: actions/deploy-pages@v4

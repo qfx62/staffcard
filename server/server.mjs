@@ -20,8 +20,17 @@ export const urlFor = (handle, req) => profileUrl(handle, siteConfig(req));
 
 /* ---------------- responses ---------------- */
 
+/** Headers every server-made response carries: no framing by other sites, no MIME sniffing. */
+export const SECURITY_HEADERS = {
+  'x-frame-options': 'DENY',
+  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+};
+
 export const json = (data, status = 200, headers = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS, ...headers } });
 export const fail = (status, error, extra = {}) => json({ error, ...extra }, status);
 export const redirect = (location, cookies = []) => {
   const h = new Headers({ location, 'cache-control': 'no-store' });
