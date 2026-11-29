@@ -370,6 +370,17 @@ export function renderHangingBadge(opts) {
   </div>`;
 }
 
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  // Older or locked-down browsers: copy through a temporary text field.
+  const ta = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+  ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+  document.body.append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
+}
+
 /** Share button behaviour for interactive badges: native share sheet, else copy the link. */
 export function wireShare(root = document) {
   root.addEventListener('click', async (e) => {
@@ -380,7 +391,8 @@ export function wireShare(root = document) {
     const say = (t) => { if (label) { label.textContent = t; setTimeout(() => { label.textContent = 'Share profile'; }, 1800); } };
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: document.title, url }); return; }
-      await navigator.clipboard.writeText(url); say('Link copied');
-    } catch (err) { if (err?.name !== 'AbortError') say('Copy failed'); }
+      if (await copyText(url)) say('Link copied');
+      else window.prompt('Copy this link:', url);
+    } catch (err) { if (err?.name !== 'AbortError') window.prompt('Copy this link:', url); }
   });
 }
