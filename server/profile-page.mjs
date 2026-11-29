@@ -22,7 +22,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=8">
+<link rel="stylesheet" href="/css/app.css?v=9">
 </head>
 <body class="app">
 <nav class="nav">
@@ -31,7 +31,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
-<script type="module" src="/js/profile.mjs?v=8"></script>
+<script type="module" src="/js/profile.mjs?v=9"></script>
 </body>
 </html>`, {
     status,
