@@ -57,6 +57,10 @@ body{background:var(--bg);overflow-x:hidden}
 .choice:has(input:checked) .radio::after,.tile:has(input:checked) .radio::after{transform:scale(1)}
 .choice:has(input:focus-visible),.tile:has(input:focus-visible){outline:2px solid var(--accent-hi);outline-offset:3px}
 .cluster{margin-left:auto;display:flex;padding-right:18px}
+.intent-ico{margin-left:auto;margin-right:18px;width:72px;height:72px;object-fit:contain;flex:none;
+  filter:drop-shadow(0 10px 18px var(--glow-c,rgba(109,61,245,.5)));transition:transform .45s cubic-bezier(.3,1.5,.5,1),filter .3s}
+.choice:hover .intent-ico{transform:translateY(-3px) rotate(-4deg) scale(1.06)}
+.choice:has(input:checked) .intent-ico{transform:scale(1.1) rotate(-3deg);filter:drop-shadow(0 12px 24px rgba(0,0,0,.45)) drop-shadow(0 0 18px rgba(255,255,255,.35))}
 .cluster img{width:46px;height:46px;border-radius:12px;object-fit:cover;background:#2a1d5e;border:2px solid #120c2c;box-shadow:0 8px 18px -8px rgba(0,0,0,.8);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
 .cluster img+img{margin-left:-12px}
 .cluster.people img{border-radius:50%}
@@ -149,6 +153,7 @@ body{background:var(--bg);overflow-x:hidden}
   .demo-note{font-size:11.5px;padding:4px 10px;white-space:nowrap}
   .tiles{grid-template-columns:repeat(2,1fr)}
   .cluster{display:none}
+  .intent-ico{width:52px;height:52px;margin-right:10px}
   .choice{min-height:78px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -176,30 +181,19 @@ body{background:var(--bg);overflow-x:hidden}
           <label class="choice">
             <input type="radio" name="intent" value="staff">
             <div><b>I'm staff</b><small>Show my roles and vouches when I apply</small></div>
-            <div class="cluster people" aria-hidden="true">
-              <img src="../img/avatars/knuckles.webp" alt="">
-              <img src="../img/avatars/brick.webp" alt="">
-              <img src="../img/avatars/spidey.webp" alt="">
-            </div>
+            <img class="intent-ico" src="../img/icons/intent-staff.webp" alt="" width="72" height="72" style="--glow-c:rgba(37,99,235,.65)">
             <i class="radio"></i>
           </label>
           <label class="choice">
             <input type="radio" name="intent" value="hiring">
             <div><b>I hire staff</b><small>Check applicants for my server</small></div>
-            <div class="cluster servers" aria-hidden="true">
-              <img src="https://api.dicebear.com/9.x/shapes/svg?seed=emberfall-smp&amp;backgroundColor=7c4dff,3b1d9e" alt="">
-              <img src="https://api.dicebear.com/9.x/shapes/svg?seed=kraken-network&amp;backgroundColor=2fb6ff,1d4fa8" alt="">
-              <img src="https://api.dicebear.com/9.x/shapes/svg?seed=pixel-haven&amp;backgroundColor=ff8a5c,a83a1d" alt="">
-            </div>
+            <img class="intent-ico" src="../img/icons/intent-hiring.webp" alt="" width="72" height="72" style="--glow-c:rgba(16,185,129,.6)">
             <i class="radio"></i>
           </label>
           <label class="choice">
             <input type="radio" name="intent" value="both">
             <div><b>Both</b><small>I work as staff and hire for my own server</small></div>
-            <div class="cluster servers" aria-hidden="true">
-              <img src="../img/avatars/knuckles.webp" alt="" style="border-radius:50%">
-              <img src="https://api.dicebear.com/9.x/shapes/svg?seed=emberfall-smp&amp;backgroundColor=7c4dff,3b1d9e" alt="">
-            </div>
+            <img class="intent-ico" src="../img/icons/intent-both.webp" alt="" width="72" height="72" style="--glow-c:rgba(245,158,11,.6)">
             <i class="radio"></i>
           </label>
         </div>
