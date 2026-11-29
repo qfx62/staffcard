@@ -302,10 +302,13 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
   const url = profile.url || `staffcard/u/${profile.handle || 'handle'}`;
   const stars = (n) => `<span class="pc-stars" aria-label="${n} of 5 stars">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
 
-  const roles = c.roles.length ? `<ul class="bc-list">${c.roles.map((r) => {
+  // Public cards show the first few items; the rest sit behind "Show all" so the card fits the screen.
+  const ROLE_LIMIT = interactive ? 3 : Infinity, VOUCH_LIMIT = interactive ? 2 : 4;
+  const more = (n, what) => (interactive && n > 0 ? `<button type="button" class="bc-more" data-more>Show ${n} more ${what}</button>` : '');
+  const roles = c.roles.length ? `<ul class="bc-list">${c.roles.map((r, i) => {
     const st = VERIFY_STATES[states[r.id]] || VERIFY_STATES.none;
     const when = [fmtMonth(r.start), r.end ? fmtMonth(r.end) : (r.start ? 'Present' : '')].filter(Boolean).join(' – ');
-    return `<li class="bc-item">
+    return `<li class="bc-item${i >= ROLE_LIMIT ? ' bc-extra' : ''}">
       <span class="bc-item-ico">${icon('role')}</span>
       <div class="bc-item-main">
         <b>${esc(r.role)}</b><span>${esc(r.server)}${r.members ? ` · ${fmtMembers(r.members)} members` : ''}</span><small>${esc(when)}</small>
@@ -313,12 +316,13 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
       </div>
       <em class="bc-state ${st.cls}">${states[r.id] === 'verified' ? icon('check', 'bc-tick') : ''}${st.label}</em>
     </li>`;
-  }).join('')}</ul>` : `<p class="bc-empty">No roles yet. Roles you add appear here and show <b>Verified</b> once StaffCard confirms them with the server.</p>`;
+  }).join('')}</ul>${more(c.roles.length - ROLE_LIMIT, c.roles.length - ROLE_LIMIT === 1 ? 'role' : 'roles')}` : `<p class="bc-empty">No roles yet. Roles you add appear here and show <b>Verified</b> once StaffCard confirms them with the server.</p>`;
 
-  const vouchList = approved.length ? `<ul class="bc-list">${approved.slice(0, 4).map((v) => `<li class="bc-item">
+  const shownVouches = approved.slice(0, interactive ? 12 : 4);
+  const vouchList = approved.length ? `<ul class="bc-list">${shownVouches.map((v, i) => `<li class="bc-item${i >= VOUCH_LIMIT ? ' bc-extra' : ''}">
       <span class="bc-item-ico">${icon('vouch')}</span>
       <div class="bc-item-main"><p class="bc-quote">${esc(v.text)}</p><span>${esc(v.author)} ${stars(Math.max(0, Math.min(5, Math.round(+v.rating))))}</span></div>
-    </li>`).join('')}</ul>` : `<p class="bc-empty">No approved vouches yet. People you've worked with can vouch for you, and each vouch is reviewed before it counts.</p>`;
+    </li>`).join('')}</ul>${more(shownVouches.length - VOUCH_LIMIT, shownVouches.length - VOUCH_LIMIT === 1 ? 'vouch' : 'vouches')}` : `<p class="bc-empty">No approved vouches yet. People you've worked with can vouch for you, and each vouch is reviewed before it counts.</p>`;
 
   const links = c.links.length ? `<footer class="bc-links">${c.links.map((l) => {
     const d = isDiscord(l.url);
@@ -348,7 +352,7 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
 
     <section class="bc-sec">
       <h2>${icon('about')}About</h2>
-      ${c.bio ? `<p class="bc-bio">${esc(c.bio).replace(/\n/g, '<br>')}</p>` : `<p class="bc-empty">No bio yet.</p>`}
+      ${c.bio ? `<p class="bc-bio"${interactive ? ' data-clamp' : ''}>${esc(c.bio).replace(/\n/g, '<br>')}</p>` : `<p class="bc-empty">No bio yet.</p>`}
       ${c.specialties.length ? `<ul class="chips">${c.specialties.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
     </section>
 
@@ -492,5 +496,45 @@ export function animateStats(root = document) {
       if (k < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+  });
+}
+
+/**
+ * Public profiles: if the card is taller than the window on a laptop/desktop, scale it down
+ * (to at most MIN) so the whole card is visible on open. Phones keep normal scrolling.
+ */
+export function fitCard(root = document, { MIN = 0.74, gap = 20 } = {}) {
+  const wrap = root.querySelector('.badge-wrap[data-tilt]');
+  const card = wrap?.querySelector('.bc');
+  if (!card) return () => {};
+  const fit = () => {
+    if (wrap.dataset.expanded || innerWidth < 640) { wrap.style.removeProperty('--fit'); wrap.style.marginBottom = ''; return; }
+    const natural = card.offsetHeight;
+    const top = wrap.getBoundingClientRect().top + scrollY;
+    const room = innerHeight - top - gap;
+    const k = Math.max(MIN, Math.min(1, room / natural));
+    wrap.style.setProperty('--fit', k.toFixed(3));
+    wrap.style.marginBottom = k < 1 ? `${(-natural * (1 - k)).toFixed(0)}px` : '';
+  };
+  fit();
+  addEventListener('resize', fit);
+  if (document.fonts?.ready) document.fonts.ready.then(fit);
+  return fit;
+}
+
+/** "Show all" for collapsed lists and "Read more" for clamped text on public cards. */
+export function wireExpanders(root = document, onChange = () => {}) {
+  root.addEventListener('click', (e) => {
+    const more = e.target.closest('[data-more]');
+    const clamp = e.target.closest('[data-clamp]');
+    if (more) {
+      more.previousElementSibling?.classList.add('open');
+      more.remove();
+    } else if (clamp && clamp.scrollHeight > clamp.clientHeight + 2) {
+      clamp.removeAttribute('data-clamp');
+    } else return;
+    const wrap = root.querySelector('.badge-wrap[data-tilt]');
+    if (wrap) wrap.dataset.expanded = '1'; // they asked for more: let the page scroll instead of shrinking
+    onChange();
   });
 }
