@@ -82,7 +82,8 @@ export default async (req, context) => {
     canonical: urlFor(h, req),
     image: image.startsWith('http') ? image : `${origin}${image}`,
     body: renderCard({
-      profile: { handle: h, avatarUrl: image, content: c },
+      profile: { handle: h, avatarUrl: image, content: c, url: urlFor(h, req) },
+      appearance: acc.appearance,
       verification: acc.verification,
       vouches: acc.vouches,
     }),

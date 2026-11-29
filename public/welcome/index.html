@@ -20,12 +20,13 @@ body{background:var(--bg);overflow-x:hidden}
 .ob[data-step="1"] .ob-left::before{transform:translate(40px,-60px)}
 .ob[data-step="2"] .ob-left::before{transform:translate(120px,-140px)}
 .ob[data-step="3"] .ob-left::before{transform:translate(20px,-30px)}
-.ob[data-step="4"] .ob-left::before{transform:translate(60px,-420px) scale(1.2)}
+.ob[data-step="4"] .ob-left::before{transform:translate(160px,-260px) scale(1.1)}
+.ob[data-step="5"] .ob-left::before{transform:translate(60px,-420px) scale(1.2)}
 .ob-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 18px}
 .ob-top .links{display:flex;gap:18px;font-size:13.5px;color:var(--muted)}
 .ob-top .links a:hover,.ob-top .links button:hover{color:var(--ink)}
 .ob-top .links button{background:none;border:0;color:inherit;cursor:pointer;font:inherit}
-.progress{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:clamp(32px,7vh,72px)}
+.progress{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:clamp(32px,7vh,72px)}
 .progress i{height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;position:relative}
 .progress i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff,var(--accent-hi));transform:scaleX(0);transform-origin:left;transition:transform .6s cubic-bezier(.22,.7,.2,1)}
 .progress i.on::after{transform:none}
@@ -98,9 +99,10 @@ body{background:var(--bg);overflow-x:hidden}
 .demo-note{font-size:12.5px;color:var(--accent-hi);background:rgba(139,92,246,.12);border:1px solid rgba(167,139,250,.28);border-radius:999px;padding:5px 12px}
 
 /* ---------- right showcase ---------- */
-.ob-right{position:sticky;top:20px;height:calc(100vh - 40px);border-radius:var(--radius-lg);overflow:hidden;isolation:isolate;
+.ob-right{position:sticky;top:20px;height:calc(100vh - 40px);border-radius:var(--radius-lg);overflow:hidden;isolation:isolate;transition:background .6s;
   background:radial-gradient(70% 55% at 30% 0%,rgba(255,255,255,.09),transparent 60%),radial-gradient(80% 60% at 50% 110%,rgba(109,61,245,.45),transparent 65%),linear-gradient(180deg,#141022,#0b0816);
-  border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:clamp(28px,6vh,64px) 32px 0}
+  border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:clamp(24px,5vh,52px) clamp(20px,3vw,48px) 0}
+.ob-right .tint{position:absolute;inset:auto 0 0 0;height:60%;z-index:-1;background:radial-gradient(80% 70% at 50% 110%,var(--glow,rgba(109,61,245,.45)),transparent 70%);transition:background .6s}
 .ob-right::before{content:"";position:absolute;inset:-20% 30% auto -10%;height:70%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.06) 50%,transparent 65%);transform:rotate(-8deg);z-index:-1}
 .dot{position:absolute;width:7px;height:7px;border-radius:50%;z-index:-1;animation:drift 9s ease-in-out infinite}
 @keyframes drift{50%{transform:translate(10px,-14px)}}
@@ -110,15 +112,16 @@ body{background:var(--bg);overflow-x:hidden}
 .show-title.swap{opacity:0;transform:translateY(8px)}
 .show-sub{font-size:13.5px;color:var(--muted);text-align:center;max-width:380px;margin-top:10px;line-height:1.5;min-height:3em;transition:opacity .35s}
 .show-sub.swap{opacity:0}
-.stage{flex:1;width:100%;display:flex;justify-content:center;align-items:flex-start;perspective:1600px;margin-top:clamp(18px,4vh,40px)}
-.stage .tilt{width:min(460px,92%);transform:rotateX(14deg) rotateY(-16deg) rotateZ(2deg) translateY(10px);transform-style:preserve-3d;transition:transform 1s cubic-bezier(.22,.7,.2,1);animation:float 7s ease-in-out infinite}
-.ob[data-step="2"] .stage .tilt{transform:rotateX(10deg) rotateY(14deg) rotateZ(-2deg)}
-.ob[data-step="3"] .stage .tilt{transform:rotateX(16deg) rotateY(-8deg) rotateZ(1deg) translateY(-30px)}
-.ob[data-step="4"] .stage .tilt{transform:rotateX(8deg) rotateY(10deg) rotateZ(-1deg) translateY(-10px)}
-.ob[data-step="5"] .stage .tilt{transform:rotateX(0) rotateY(0) rotateZ(0) translateY(-6px) scale(1.02)}
+.stage{flex:1;width:100%;display:flex;justify-content:center;align-items:flex-start;perspective:1800px;margin-top:clamp(14px,3vh,32px)}
+.stage .tilt{width:min(600px,100%);transform:rotateX(9deg) rotateY(-11deg) rotateZ(1.5deg);transform-style:preserve-3d;transition:transform 1s cubic-bezier(.22,.7,.2,1);animation:float 7s ease-in-out infinite}
+.ob[data-step="2"] .stage .tilt{transform:rotateX(7deg) rotateY(10deg) rotateZ(-1.5deg)}
+.ob[data-step="3"] .stage .tilt{transform:rotateX(10deg) rotateY(-6deg) rotateZ(1deg) translateY(-150px)}
+.ob[data-step="4"] .stage .tilt{transform:rotateX(0) rotateY(0) rotateZ(0) scale(1.02)}
+.ob[data-step="5"] .stage .tilt{transform:rotateX(6deg) rotateY(8deg) rotateZ(-1deg)}
+.ob[data-step="6"] .stage .tilt{transform:rotateX(0) rotateY(0) rotateZ(0) scale(1.02)}
+.stage .tilt::after{content:"";position:absolute;left:8%;right:8%;bottom:-30px;height:60px;border-radius:50%;background:var(--glow,rgba(109,61,245,.6));filter:blur(40px);z-index:-1;opacity:.7;transition:background .6s}
 @keyframes float{50%{translate:0 -8px}}
 .stage .pc{box-shadow:0 60px 120px -40px rgba(0,0,0,.95),0 0 0 1px rgba(167,139,250,.18);pointer-events:none}
-.stage .pc .pc-name{font-size:20px}
 .flash{animation:flash .6s ease}
 @keyframes flash{0%{filter:brightness(1.35)}100%{filter:none}}
 
@@ -160,7 +163,7 @@ body{background:var(--bg);overflow-x:hidden}
       <a class="brand" href="../"><img class="brand-mark" src="../logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
       <nav class="links"><span class="demo-note" id="demoNote" hidden>Preview · nothing is saved</span><a href="../#features">Need help?</a><a id="signout" href="/api/auth/logout">Sign out</a></nav>
     </header>
-    <div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <p class="sr" id="stepAnnounce" aria-live="polite"></p>
 
     <form id="form" novalidate autocomplete="off" style="display:contents">
@@ -242,6 +245,14 @@ body{background:var(--bg);overflow-x:hidden}
 
       <!-- STEP 4 -->
       <fieldset class="step" data-step="4" style="border:0">
+        <legend class="sr">Card style</legend>
+        <h1>Pick your card <em>style</em></h1>
+        <p class="sub">Your gradient colours the banner, avatar ring, tags and accents. You can switch any time in the editor.</p>
+        <div class="swatches" id="swatches"></div>
+      </fieldset>
+
+      <!-- STEP 5 -->
+      <fieldset class="step" data-step="5" style="border:0">
         <legend class="sr">Name and handle</legend>
         <h1>Claim your <em>link</em></h1>
         <p class="sub">Your handle is your card's address. It's separate from your display name and Discord username.</p>
@@ -258,7 +269,7 @@ body{background:var(--bg);overflow-x:hidden}
       </fieldset>
 
       <!-- DONE -->
-      <section class="step" data-step="5" aria-labelledby="doneTitle">
+      <section class="step" data-step="6" aria-labelledby="doneTitle">
         <div class="avatars" aria-hidden="true">
           <img src="../img/avatars/knuckles.webp" alt="">
           <img src="../img/avatars/brick.webp" alt="">
@@ -291,6 +302,7 @@ body{background:var(--bg);overflow-x:hidden}
   </section>
 
   <aside class="ob-right" aria-hidden="true">
+    <span class="tint"></span>
     <span class="dot" style="left:12%;top:18%;background:#ff8a5c"></span>
     <span class="dot" style="right:14%;top:9%;background:var(--accent);animation-delay:-3s"></span>
     <span class="dot" style="right:22%;top:46%;background:var(--ok);animation-delay:-5s"></span>
@@ -303,7 +315,7 @@ body{background:var(--bg);overflow-x:hidden}
 </div>
 
 <script type="module">
-import { SPECIALTY_PRESETS, LIMITS, esc, handleKey, handleProblem, onboardingContent, profileUrl, renderCard } from '../js/shared.mjs';
+import { SPECIALTY_PRESETS, THEMES, DEFAULT_THEME, LIMITS, esc, handleKey, handleProblem, onboardingContent, profileUrl, renderCard } from '../js/shared.mjs';
 const $ = (id) => document.getElementById(id);
 const ob = $('ob'), form = $('form');
 const ICONS = {
@@ -324,8 +336,9 @@ const SHOW = {
   1: ['One card for <em>every</em> application', 'Your roles, vouches and availability in one link owners can trust.'],
   2: ['Show what you\'re <em>great</em> at', 'Specialties help server owners find the right person faster.'],
   3: ['Experience that\'s <em>verified</em>', 'Every role is checked with its server before it gets a badge.'],
-  4: ['One link, <em>anywhere</em>', 'Paste it in applications, DMs and tickets. Discord shows a rich preview.'],
-  5: ['Welcome to <em>StaffCard</em>', 'Your history, proven.'],
+  4: ['Make it <em>yours</em>', 'Pick a gradient that fits you. Owners see it the moment they open your link.'],
+  5: ['One link, <em>anywhere</em>', 'Paste it in applications, DMs and tickets. Discord shows a rich preview.'],
+  6: ['Welcome to <em>StaffCard</em>', 'Your history, proven.'],
 };
 
 let step = 1, me = null, demo = false, config = { origin: location.origin, mode: 'path' };
@@ -336,6 +349,13 @@ let skipRole = false, handleOk = false, handleSeq = 0, handleTimer;
 $('tiles').innerHTML = [...SPECIALTY_PRESETS, 'Other'].map((s) => `
   <label class="tile"><input type="checkbox" name="spec" value="${esc(s)}"><i class="radio"></i>
     <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[s]}</svg><span>${esc(s)}</span></label>`).join('');
+
+/* ---------- style swatches ---------- */
+$('swatches').innerHTML = Object.entries(THEMES).map(([key, t]) => `
+  <label class="swatch" style="--t1:${t.from};--t2:${t.via};--t3:${t.to}">
+    <input type="radio" name="theme" value="${key}"${key === DEFAULT_THEME ? ' checked' : ''}>
+    <i></i><span>${esc(t.name)}</span><b aria-hidden="true">✓</b>
+  </label>`).join('');
 
 /* ---------- state ---------- */
 function answers() {
@@ -350,6 +370,7 @@ function answers() {
     displayName: f.displayName.value,
     headline: f.headline.value,
     handle: handleKey(f.handle.value),
+    theme: f.theme.value || DEFAULT_THEME,
   };
 }
 function specCount() { const a = answers(); return a.specialties.length + (form.querySelector('input[value="Other"]').checked && !$('otherInput').value.trim() ? 1 : 0); }
@@ -364,7 +385,8 @@ function valid(n = step) {
     if (!any) return false;
     return !!(r.server.trim() && r.role.trim() && r.start && (!r.end || r.end >= r.start));
   }
-  if (n === 4) return !!a.displayName.trim() && (me?.user?.handle ? true : handleOk);
+  if (n === 4) return !!a.theme;
+  if (n === 5) return !!a.displayName.trim() && (me?.user?.handle ? true : handleOk);
   return true;
 }
 
@@ -377,7 +399,10 @@ function preview() {
   if (!skipRole && a.role && (a.role.server || a.role.role)) {
     content.roles = [{ id: 'rfirst0001', server: a.role.server || 'Server', role: a.role.role || 'Role', start: a.role.start, end: a.role.end }];
   }
-  const html = renderCard({ profile: { handle: a.handle || me?.user?.handle || 'yourname', avatarUrl, content }, verification: { roles: {} }, vouches: {} });
+  const handle = a.handle || me?.user?.handle || 'yourname';
+  const t = THEMES[a.theme] || THEMES[DEFAULT_THEME];
+  ob.style.setProperty('--glow', `color-mix(in srgb, ${t.via} 55%, transparent)`);
+  const html = renderCard({ profile: { handle, avatarUrl, content, url: profileUrl(handle, config) }, appearance: { theme: a.theme }, verification: { roles: {} }, vouches: {} });
   if (html !== lastHtml) { $('preview').innerHTML = html; lastHtml = html; }
 }
 
@@ -395,16 +420,16 @@ function go(n, dir = 1) {
     el.classList.toggle('active', on);
     el.classList.toggle('back', on && dir < 0);
   });
-  document.querySelectorAll('.progress i').forEach((el, i) => el.classList.toggle('on', i < Math.min(n, 4)));
-  $('actions').hidden = n === 5;
+  document.querySelectorAll('.progress i').forEach((el, i) => el.classList.toggle('on', i < Math.min(n, 5)));
+  $('actions').hidden = n === 6;
   $('back').style.visibility = n === 1 ? 'hidden' : 'visible';
-  $('next').textContent = n === 4 ? 'Create my card' : 'Next';
+  $('next').textContent = n === 5 ? 'Create my card' : 'Next';
   $('err').textContent = '';
-  $('stepAnnounce').textContent = n < 5 ? `Step ${n} of 4` : 'Your card has been created';
+  $('stepAnnounce').textContent = n < 6 ? `Step ${n} of 5` : 'Your card has been created';
   setShow(n);
   update();
   const first = document.querySelector(`.step[data-step="${n}"] input:not([type=hidden]):not(:disabled), .step[data-step="${n}"] button`);
-  if (n === 4 && !form.elements.handle.value) form.elements.handle.focus({ preventScroll: true });
+  if (n === 5 && !form.elements.handle.value) form.elements.handle.focus({ preventScroll: true });
   else if (first && n !== 1) first.focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -441,11 +466,11 @@ $('back').onclick = () => step > 1 && go(step - 1, -1);
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!valid()) return;
-  if (step < 4) return go(step + 1);
+  if (step < 5) return go(step + 1);
   await finish();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && step > 1 && step < 5) go(step - 1, -1);
+  if (e.key === 'Escape' && step > 1 && step < 6) go(step - 1, -1);
 });
 
 /* ---------- handle ---------- */
@@ -486,9 +511,9 @@ async function finish() {
       me = data;
     }
     $('meAvatar').src = avatarUrl;
-    go(5);
+    go(6);
   } catch (err) { $('err').textContent = err.message; }
-  finally { btn.classList.remove('busy'); if (step === 4) btn.textContent = 'Create my card'; }
+  finally { btn.classList.remove('busy'); if (step === 5) btn.textContent = 'Create my card'; }
 }
 $('publish').onclick = async () => {
   const btn = $('publish');
@@ -516,6 +541,8 @@ if (res && res.ok) {
   me = await res.json();
   if (me.user.onboarded) location.replace('../edit/');
   config = me.config; avatarUrl = me.user.avatarUrl;
+  const themeInput = form.querySelector(`input[name="theme"][value="${me.appearance?.theme}"]`);
+  if (themeInput) themeInput.checked = true;
   const f = form.elements;
   f.displayName.value = me.content.displayName || me.user.globalName || me.user.discordUsername || '';
   if (me.user.handle) { f.handle.value = me.user.handle; f.handle.disabled = true; handleOk = true; setHint('This is your handle.', 'ok'); }

@@ -1,7 +1,7 @@
 // Server-only helpers shared by the functions: config, sessions, storage, responses.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
-import { emptyContent, handleKey, profileUrl } from '../../public/js/shared.mjs';
+import { cleanAppearance, emptyContent, handleKey, profileUrl } from '../../public/js/shared.mjs';
 
 /* ---------------- config ---------------- */
 
@@ -103,7 +103,7 @@ export async function loadAccount(id) {
   return {
     user,
     content: content || emptyContent(user.globalName || user.discordUsername),
-    appearance: appearance || { layoutVersion: 1 },
+    appearance: cleanAppearance(appearance || {}),
     verification: verification || { roles: {} },
     vouches: vouches || { approved: [] },
   };

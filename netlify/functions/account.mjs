@@ -4,7 +4,7 @@
 //   POST /api/handle {handle}       claim a handle (once)
 //   PUT  /api/profile {content}     save the draft content
 //   POST /api/profile {action}      publish | unpublish
-import { INTENTS, cleanContent, handleKey, handleProblem, onboardingContent } from '../../public/js/shared.mjs';
+import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboardingContent } from '../../public/js/shared.mjs';
 import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, store, urlFor } from '../lib/server.mjs';
 
 async function readJson(req) {
@@ -78,9 +78,11 @@ export default async (req) => {
       handle = h;
     }
     const user = { ...acc.user, handle, intent, onboardedAt: acc.user.onboardedAt || new Date().toISOString() };
+    const appearance = cleanAppearance({ ...acc.appearance, theme: body.theme });
     await s.setJSON(`content/${id}`, content);
+    await s.setJSON(`appearance/${id}`, appearance);
     await s.setJSON(`users/${id}`, user);
-    return json(accountView({ ...acc, user, content }, req));
+    return json(accountView({ ...acc, user, content, appearance }, req));
   }
 
   /* ---- /api/profile ---- */
@@ -94,8 +96,11 @@ export default async (req) => {
       content.avatarVersion = acc.content.avatarVersion || 0;
       if (content.avatar === 'custom' && !content.avatarVersion) content.avatar = 'discord';
       if (errors.length) return fail(422, errors[0], { errors });
+      // Appearance is stored on its own, so new style options never touch content or URLs.
+      const appearance = body.appearance ? cleanAppearance({ ...acc.appearance, ...body.appearance }) : acc.appearance;
       await s.setJSON(`content/${id}`, content);
-      return json(accountView({ ...acc, content }, req));
+      if (body.appearance) await s.setJSON(`appearance/${id}`, appearance);
+      return json(accountView({ ...acc, content, appearance }, req));
     }
     if (method === 'POST') {
       const body = await readJson(req);

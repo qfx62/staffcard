@@ -162,61 +162,97 @@ export const VERIFY_STATES = {
   none:      { label: 'Unverified', cls: 'muted' },
 };
 
+/* ---------------- appearance (stored apart from content) ---------------- */
+
+export const THEMES = {
+  nebula:  { name: 'Nebula',  from: '#8b5cf6', via: '#6d3df5', to: '#2a1470' },
+  aurora:  { name: 'Aurora',  from: '#34d399', via: '#3b82f6', to: '#6d28d9' },
+  sunset:  { name: 'Sunset',  from: '#fb923c', via: '#f43f5e', to: '#7e22ce' },
+  ocean:   { name: 'Ocean',   from: '#38bdf8', via: '#2563eb', to: '#172554' },
+  ember:   { name: 'Ember',   from: '#fbbf24', via: '#ea580c', to: '#7f1d1d' },
+  rose:    { name: 'Rose',    from: '#f9a8d4', via: '#ec4899', to: '#6b21a8' },
+  mint:    { name: 'Mint',    from: '#a7f3d0', via: '#10b981', to: '#134e4a' },
+  graphite:{ name: 'Graphite',from: '#e5e7eb', via: '#6b7280', to: '#111827' },
+};
+export const DEFAULT_THEME = 'nebula';
+
+/** Cleans appearance settings. New options get added here with defaults, so old cards keep working. */
+export function cleanAppearance(input = {}) {
+  return {
+    layoutVersion: 1,
+    theme: Object.hasOwn(THEMES, input?.theme) ? input.theme : DEFAULT_THEME,
+  };
+}
+
+const themeStyle = (key) => {
+  const t = THEMES[key] || THEMES[DEFAULT_THEME];
+  return `--t1:${t.from};--t2:${t.via};--t3:${t.to}`;
+};
+
 /**
  * Renders the portfolio card. Hierarchy follows the homepage "nova" card:
  * identity + availability, staff history with verification, then approved vouches.
  *
- * profile:      { handle, avatarUrl, content }
+ * profile:      { handle, avatarUrl, content, url? }
+ * appearance:   { theme }                                                         (member's choice)
  * verification: { roles: { [roleId]: 'verified' | 'in_review' | 'rejected' } }   (StaffCard records only)
  * vouches:      { approved: [{ author, rating, text, date }] }                   (StaffCard records only)
  */
-export function renderCard({ profile, verification = {}, vouches = {} }) {
+export function renderCard({ profile, appearance = {}, verification = {}, vouches = {} }) {
   const c = profile.content || emptyContent();
+  const a = cleanAppearance(appearance);
   const roleStates = verification.roles || {};
   const approved = Array.isArray(vouches.approved) ? vouches.approved : [];
-  const anyVerified = c.roles.some((r) => roleStates[r.id] === 'verified');
+  const verifiedCount = c.roles.filter((r) => roleStates[r.id] === 'verified').length;
   const av = AVAILABILITY[c.availability] || AVAILABILITY.open;
-  const rating = approved.length ? approved.reduce((a, v) => a + (+v.rating || 0), 0) / approved.length : null;
+  const rating = approved.length ? approved.reduce((s, v) => s + (+v.rating || 0), 0) / approved.length : null;
+  const stars = (n) => `<span class="pc-stars" aria-hidden="true">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
 
   const roles = c.roles.length ? c.roles.map((r) => {
     const st = VERIFY_STATES[roleStates[r.id]] || VERIFY_STATES.none;
     const when = [fmtMonth(r.start), r.end ? fmtMonth(r.end) : (r.start ? 'now' : '')].filter(Boolean).join(' to ');
     const meta = [when, r.members ? `${fmtMembers(r.members)} members` : ''].filter(Boolean).join(' · ');
-    return `<div class="role">
+    return `<div class="role${r.end ? '' : ' current'}">
       <div class="role-ico" style="--h:${hue(r.server)}">${esc(initials(r.server))}</div>
-      <div><b>${esc(r.server)} · ${esc(r.role)}</b><span>${esc(meta)}</span>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}</div>
+      <div><b>${esc(r.server)}</b><span class="role-title">${esc(r.role)}</span><span>${esc(meta)}</span>${r.summary ? `<p>${esc(r.summary)}</p>` : ''}</div>
       <em class="${st.cls}">${st.label}</em>
     </div>`;
   }).join('') : `<p class="empty">No staff roles added yet.</p>`;
 
   const vouchList = approved.length ? approved.slice(0, 6).map((v) => `<figure class="vouch">
       <blockquote>${esc(v.text)}</blockquote>
-      <figcaption><b>${esc(v.author)}</b><span class="pc-stars" aria-label="${+v.rating} stars">${'★'.repeat(Math.max(0, Math.min(5, Math.round(+v.rating))))}</span></figcaption>
-    </figure>`).join('') : `<p class="empty">No approved vouches yet. Vouches appear here once StaffCard's team approves them.</p>`;
+      <figcaption><b>${esc(v.author)}</b>${stars(Math.max(0, Math.min(5, Math.round(+v.rating))))}</figcaption>
+    </figure>`).join('') : `<p class="empty">No approved vouches yet. They appear here once StaffCard's team approves them.</p>`;
 
-  return `<article class="dashboard pc" aria-label="${esc(c.displayName)}'s StaffCard">
-    <div class="pc-top">
-      <img class="pc-avatar" src="${esc(profile.avatarUrl)}" alt="" width="64" height="64">
-      <div class="pc-id">
-        <h1 class="pc-name">${esc(c.displayName || 'Your name')}</h1>
-        <div class="pc-handle">@${esc(profile.handle || 'handle')}${c.headline ? ` · ${esc(c.headline)}` : ''}</div>
+  return `<article class="dashboard pc" data-theme="${a.theme}" style="${themeStyle(a.theme)}" aria-label="${esc(c.displayName)}'s StaffCard">
+    <div class="pc-banner" aria-hidden="true"><i></i><i></i><span>STAFFCARD</span></div>
+    <div class="pc-head">
+      <div class="pc-ring"><img class="pc-avatar" src="${esc(profile.avatarUrl)}" alt="" width="88" height="88"></div>
+      <div class="pc-badges">
+        <span class="pc-avail tone-${av.tone}"><i></i>${esc(av.label)}</span>
+        ${verifiedCount ? `<span class="pc-pill"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Verified</span>` : ''}
       </div>
-      ${anyVerified ? `<span class="pc-pill"><svg class="ico" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Verified</span>` : ''}
     </div>
-    <div class="pc-avail tone-${av.tone}"><i></i>${esc(av.label)}</div>
+    <div class="pc-id">
+      <h1 class="pc-name">${esc(c.displayName || 'Your name')}</h1>
+      <div class="pc-handle">@${esc(profile.handle || 'handle')}${c.headline ? ` <b>·</b> ${esc(c.headline)}` : ''}</div>
+    </div>
     ${c.bio ? `<p class="pc-bio">${esc(c.bio).replace(/\n/g, '<br>')}</p>` : ''}
     ${c.specialties.length ? `<ul class="chips">${c.specialties.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
     ${c.links.length ? `<div class="pc-links">${c.links.map((l) => `<a href="${esc(l.url)}" rel="nofollow noopener ugc" target="_blank">${esc(l.label)} ↗</a>`).join('')}</div>` : ''}
 
-    <h2 class="dash-label"><span>Staff history</span><span>${c.roles.filter((r) => roleStates[r.id] === 'verified').length} of ${c.roles.length} verified</span></h2>
+    <div class="pc-stats">
+      <div><b>${verifiedCount}<small>/${c.roles.length}</small></b><span>Verified roles</span></div>
+      <div><b>${approved.length}</b><span>Approved vouches</span></div>
+      <div><b>${rating ? rating.toFixed(1) : 'New'}</b><span>${rating ? 'Rating' : 'No rating yet'}</span></div>
+    </div>
+
+    <h2 class="dash-label"><span>Staff history</span><span>${verifiedCount} of ${c.roles.length} verified</span></h2>
     <div class="dash-rows">${roles}</div>
 
-    <h2 class="dash-label"><span>Approved vouches</span><span>${approved.length}</span></h2>
-    <div class="pc-rating">
-      ${rating ? `<span class="pc-score">${rating.toFixed(1)}</span>` : ''}
-      <span class="pc-stars" aria-hidden="true">${rating ? '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating)) : '☆☆☆☆☆'}</span>
-      <span class="pc-count">${approved.length} approved vouch${approved.length === 1 ? '' : 'es'}</span>
-    </div>
+    <h2 class="dash-label"><span>Approved vouches</span>${rating ? `<span class="pc-rate">${rating.toFixed(1)} ${stars(Math.round(rating))}</span>` : `<span>${approved.length}</span>`}</h2>
     <div class="vouches">${vouchList}</div>
+
+    <footer class="pc-foot"><span>${esc((profile.url || `staffcard/u/${profile.handle || 'handle'}`).replace(/^https?:\/\//, ''))}</span><span class="pc-mark">Roles and vouches checked by StaffCard</span></footer>
   </article>`;
 }

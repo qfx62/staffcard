@@ -52,6 +52,11 @@
     </section>
 
     <section>
+      <h2>Card style <small>Colours your banner, ring and tags</small></h2>
+      <div class="swatches" id="swatches"></div>
+    </section>
+
+    <section>
       <h2>About</h2>
       <label class="field"><span>Bio <small data-count="bio"></small></span><textarea class="textarea" name="bio" maxlength="600" placeholder="What you do, what servers you've helped, how you like to work."></textarea></label>
       <div class="field"><span>Specialties <small>Up to 8 · press Enter to add</small></span>
@@ -117,7 +122,12 @@
 </template>
 
 <script type="module">
-import { LIMITS, cleanContent, renderCard } from '/js/shared.mjs';
+import { DEFAULT_THEME, LIMITS, THEMES, cleanContent, esc, renderCard } from '/js/shared.mjs';
+const theme = () => document.querySelector('input[name="theme"]:checked')?.value || DEFAULT_THEME;
+document.getElementById('swatches').innerHTML = Object.entries(THEMES).map(([key, t]) => `
+  <label class="swatch" style="--t1:${t.from};--t2:${t.via};--t3:${t.to}">
+    <input type="radio" name="theme" value="${key}"><i></i><span>${esc(t.name)}</span><b aria-hidden="true">✓</b>
+  </label>`).join('');
 const $ = (id) => document.getElementById(id);
 const form = $('form');
 let me, dirty = false, avatarUrl, discordAvatarUrl;
@@ -128,6 +138,8 @@ let tags = [];
 function init() {
   const c = me.content;
   avatarUrl = me.user.avatarUrl; discordAvatarUrl = me.user.discordAvatarUrl;
+  const t = document.querySelector(`input[name="theme"][value="${me.appearance?.theme || DEFAULT_THEME}"]`);
+  if (t) t.checked = true;
   $('who').textContent = `@${me.user.handle}`;
   for (const k of ['displayName', 'headline', 'bio', 'availability']) form.elements[k].value = c[k] || '';
   tags = [...c.specialties];
@@ -162,7 +174,7 @@ function render() {
   const { content } = cleanContent(readContent());
   // Keep in-progress roles visible in the preview even before they're complete.
   content.roles = readContent().roles.filter(r => r.server || r.role).map(r => ({ ...r, server: r.server || 'Server', role: r.role || 'Role' }));
-  $('preview').innerHTML = renderCard({ profile: { handle: me.user.handle, avatarUrl, content }, verification: me.verification, vouches: me.vouches });
+  $('preview').innerHTML = renderCard({ profile: { handle: me.user.handle, avatarUrl, content, url: me.user.url }, appearance: { theme: theme() }, verification: me.verification, vouches: me.vouches });
   for (const el of document.querySelectorAll('[data-count]')) {
     const k = el.dataset.count; el.textContent = `${form.elements[k].value.length}/${LIMITS[k]}`;
   }
@@ -261,7 +273,7 @@ async function api(method, url, body) {
 async function save() {
   const { errors } = cleanContent(readContent());
   if (errors.length) throw new Error(errors[0]);
-  me = await api('PUT', '/api/profile', { content: readContent() });
+  me = await api('PUT', '/api/profile', { content: readContent(), appearance: { theme: theme() } });
   dirty = false;
 }
 function busy(btn, on, label) { btn.classList.toggle('busy', on); if (label) btn.textContent = label; }

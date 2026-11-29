@@ -169,6 +169,25 @@ test('onboarding creates the first draft and claims the handle in one step', asy
   assert.equal((await page(req('/u/ember'), { params: { handle: 'ember' } })).status, 200);
 });
 
+test('card style is stored apart from content and only accepts known themes', async () => {
+  const E = '555555555555555555';
+  seedUser(E, 'stylish');
+  const base = { intent: 'staff', specialties: ['Design'], availability: 'open', role: null, displayName: 'Sty', handle: 'stylish' };
+  const r = await account(req('/api/onboarding', { method: 'POST', id: E, body: { ...base, theme: 'sunset' } }));
+  assert.equal((await r.json()).appearance.theme, 'sunset');
+  assert.equal(JSON.parse(mem.get(`appearance/${E}`).data).theme, 'sunset');
+  assert.ok(!('theme' in JSON.parse(mem.get(`content/${E}`).data)), 'theme never lands in content');
+
+  const me = await (await account(req('/api/me', { id: E }))).json();
+  const bad = await account(req('/api/profile', { method: 'PUT', id: E, body: { content: me.content, appearance: { theme: '</style><script>' } } }));
+  assert.equal((await bad.json()).appearance.theme, 'nebula', 'unknown theme falls back to the default');
+  await account(req('/api/profile', { method: 'PUT', id: E, body: { content: me.content, appearance: { theme: 'ocean' } } }));
+  await account(req('/api/profile', { method: 'POST', id: E, body: { action: 'publish' } }));
+  const html = await (await page(req('/u/stylish'), { params: { handle: 'stylish' } })).text();
+  assert.ok(html.includes('data-theme="ocean"'));
+  assert.ok(html.includes('--t1:#38bdf8'));
+});
+
 test('avatar upload accepts real images only and bumps the version', async () => {
   const A = '111111111111111111';
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
