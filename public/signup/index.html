@@ -6,18 +6,18 @@
 <title>Create your card · StaffCard</title>
 <meta name="description" content="Sign in with Discord to create your verified StaffCard.">
 <meta name="theme-color" content="#05040f">
-<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="icon" type="image/png" href="../favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="../css/app.css">
 </head>
 <body>
 <nav class="nav">
-  <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+  <a class="brand" href="../"><img class="brand-mark" src="../logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
 </nav>
 <main class="center">
   <div class="panel auth">
-    <img class="logo" src="/logo.png" alt="" width="64" height="64">
+    <img class="logo" src="../logo.png" alt="" width="64" height="64">
     <span class="eyebrow">Step 1 of 3</span>
     <h1 class="title">Create your card</h1>
     <p class="lead">Sign in with Discord, pick your handle, then add your roles. Your card stays private until you publish it.</p>
@@ -38,8 +38,17 @@ const errors = {
 };
 const e = new URLSearchParams(location.search).get('error');
 if (e) { const a = document.getElementById('alert'); a.textContent = errors[e] || 'Something went wrong. Please try again.'; a.hidden = false; }
-// Already signed in? Skip ahead.
-fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(me => {
+// Already signed in? Skip ahead. No API at all (static preview host)? Say so instead of a dead button.
+fetch('/api/me', { credentials: 'same-origin' }).then(r => {
+  if (r.status === 404) {
+    const a = document.getElementById('alert'), go = document.getElementById('go');
+    a.textContent = 'This is a design preview. Sign-up opens when StaffCard launches.';
+    a.className = 'alert ok'; a.hidden = false;
+    go.removeAttribute('href'); go.setAttribute('aria-disabled', 'true'); go.style.opacity = '.5'; go.style.pointerEvents = 'none';
+    return null;
+  }
+  return r.ok ? r.json() : null;
+}).then(me => {
   if (me) location.replace(me.user.handle ? '/edit' : '/claim');
 }).catch(() => {});
 document.getElementById('go').addEventListener('click', ev => ev.currentTarget.classList.add('busy'));
