@@ -661,3 +661,7 @@ a.bc-vname:hover{text-decoration:underline;text-decoration-color:color-mix(in sr
 .sfx-toggle:hover{opacity:1;transform:scale(1.06);background:rgba(40,28,90,.85)}
 .sfx-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .sfx-toggle.off{color:var(--muted-2)}
+
+/* review dashboard: item opened from a Discord link */
+.review-entry.linked{outline:2px solid var(--accent);outline-offset:4px;border-radius:16px;animation:linkedPulse 1.2s ease-in-out 2}
+@keyframes linkedPulse{50%{outline-color:rgba(167,139,250,.25)}}

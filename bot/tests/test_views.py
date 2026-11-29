@@ -80,8 +80,11 @@ async def run() -> None:
     item_role = {"key": "queue/x", "kind": "role", "role": "Mod", "server": "S", "displayName": "Nova", "handle": "nova", "start": "2023-01", "url": CARD["url"]}
     item_vouch = {"key": "queue/y", "kind": "vouch", "authorName": "Kai", "targetName": "Nova", "rating": 4, "text": "Nice", "source": "discord", "url": None}
     for item in (item_role, item_vouch):
-        check(review.item_view(item, 1))
-        check(review.item_view(item, 1, outcome="approve"))
+        open_view = check(review.item_view(item, ping_role=123456789012345678))
+        assert "<@&123456789012345678>" in str(open_view) and "/admin/#queue%2F" in str(open_view), "pings and links to the dashboard"
+        assert "sc:rv:" not in str(open_view), "no approve/reject buttons in Discord"
+        for outcome in ("approve", "reject", "gone"):
+            check(review.item_view(item, outcome=outcome, staff_id=1234567890, note="Proof checked"))
     entry = {"week": 3, "card": CARD}
     check(spotlight.spotlight_view({"mostVouched": [entry] * 3, "newlyVerified": [{"role": "Mod", "server": "S", "card": CARD}] * 3}))
     assert spotlight.spotlight_view({"mostVouched": [], "newlyVerified": []}) is None

@@ -73,11 +73,14 @@ test('Discord vouches follow the website rules and show up in the event feed', a
   const item = queue.find((i) => i.kind === 'vouch' && i.authorId === FAN);
   assert.equal(item.source, 'discord');
   assert.equal((await call('review', { method: 'POST', body: { key: item.key, decision: 'approve', staff_discord_id: FAN } })).status, 403, 'members cannot review');
-  assert.equal((await call('review', { method: 'POST', body: { key: item.key, decision: 'approve', staff_discord_id: STAFF } })).status, 200);
+  assert.equal((await call('review', { method: 'POST', body: { key: item.key, decision: 'approve', staff_discord_id: STAFF } })).status, 403, 'not even staff: reviews happen on the dashboard');
+  const { decide } = await import('../server/review.mjs');
+  assert.equal((await decide(item.key, 'approve', '', STAFF)).ok, true);
 
   const feed = (await call('events', { query: `?after=${encodeURIComponent(start)}` })).data;
   assert.deepEqual(feed.events.map((e) => e.type), ['vouch_submitted', 'vouch_approved']);
   assert.equal(feed.events[1].targetId, NOVA);
+  assert.equal(feed.events[1].key, item.key, 'decisions carry the queue key so Discord can update its message');
   assert.equal((await call('events', { query: `?after=${encodeURIComponent(feed.cursor)}` })).data.events.length, 0, 'cursor moves forward');
   assert.equal((await call('card', { query: `?discord_id=${NOVA}` })).data.vouches.count, 2);
   const spot = (await call('spotlight')).data;

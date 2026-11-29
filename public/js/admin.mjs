@@ -137,8 +137,23 @@ async function loadQueue() {
   } finally {
     loading = false;
     refresh.disabled = pending.size > 0;
-    if (ready) render();
+    if (ready) { render(); jumpToLinked(); }
   }
+}
+
+// Links from Discord's review queue open /admin/#<queue key>: show that item and highlight it.
+let jumped = false;
+function jumpToLinked() {
+  if (jumped || !location.hash) return;
+  jumped = true;
+  const key = decodeURIComponent(location.hash.slice(1));
+  const find = () => [...list.querySelectorAll('[data-key]')].find((el) => el.dataset.key === key);
+  let row = find();
+  if (!row && filter !== 'all') { filter = 'all'; render(); row = find(); }
+  if (!row) { toast('That item was already reviewed.'); return; }
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  row.classList.add('linked');
+  setTimeout(() => row.classList.remove('linked'), 4000);
 }
 
 nav.addEventListener('click', (event) => {

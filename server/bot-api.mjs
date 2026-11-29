@@ -14,7 +14,7 @@
 //   POST apply {job_id, applicant_discord_id}   one application per person per job
 import { timingSafeEqual } from 'node:crypto';
 import { AVAILABILITY, THEMES, cleanAppearance, mainRole } from '../public/js/shared.mjs';
-import { decide, isStaff } from './review.mjs';
+import { isStaff } from './review.mjs';
 import { SECURITY_HEADERS, avatarUrl, env, fail, json, loadAccount, randomToken, siteConfig, store, urlFor } from './server.mjs';
 import { withAuthors } from './vouch-authors.mjs';
 import { findTarget, submitVouch } from './vouch.mjs';
@@ -136,13 +136,8 @@ export default async (req, context) => {
     const link = (v) => ({ ...v, url: v.handle || v.targetHandle ? urlFor(v.handle || v.targetHandle, req) : null });
     return json({ items: items.map((i) => ({ key: i.key, ...link(i.value) })) });
   }
-  if (action === 'review' && method === 'POST') {
-    const b = await readJson(req);
-    if (!b || !isStaff(String(b.staff_discord_id || ''))) return fail(403, 'Only StaffCard staff can review.');
-    if (!['approve', 'reject'].includes(b.decision)) return fail(400, 'Choose approve or reject.');
-    const r = await decide(String(b.key || ''), b.decision, str(b.note, 300), String(b.staff_discord_id));
-    return r.ok ? json({ ok: true }) : fail(409, r.error);
-  }
+  // Decisions are made only on the website dashboard (/admin/), never through the bot.
+  if (action === 'review') return fail(403, 'Reviews happen on the StaffCard dashboard.');
 
   /* ---- event feed ---- */
   if (action === 'events' && method === 'GET') {

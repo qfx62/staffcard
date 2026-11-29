@@ -68,8 +68,6 @@ class StaffCardApi:
     async def queue(self) -> list[dict]:
         return (await self._call("GET", "queue"))["items"]
 
-    async def review(self, *, key: str, decision: str, staff_id: int, note: str = "") -> dict:
-        return await self._call("POST", "review", body={"key": key, "decision": decision, "staff_discord_id": str(staff_id), "note": note})
 
     async def events(self, after: str | None) -> dict:
         return await self._call("GET", "events", params={"after": after} if after else None)

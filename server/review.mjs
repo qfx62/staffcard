@@ -70,7 +70,7 @@ export async function decide(key, decision, note, staffId) {
     v.roles[item.roleId] = approve ? 'verified' : 'rejected';
     if (cleanNote) v.notes[item.roleId] = cleanNote; else delete v.notes[item.roleId];
     await s.setJSON(`verification/${item.ownerId}`, v);
-    await emit(approve ? 'role_verified' : 'role_rejected', { ownerId: item.ownerId, handle: item.handle, roleId: item.roleId,
+    await emit(approve ? 'role_verified' : 'role_rejected', { key, ownerId: item.ownerId, handle: item.handle, roleId: item.roleId,
       server: item.server, role: item.role, note: cleanNote || null, staffId });
   } else {
     if (approve) {
@@ -80,7 +80,7 @@ export async function decide(key, decision, note, staffId) {
         authorUsername: item.authorUsername || null, authorAvatar: item.authorAvatar || null, rating: item.rating, text: item.text, date: item.createdAt });
       await s.setJSON(`vouches/${item.targetId}`, rec);
     }
-    await emit(approve ? 'vouch_approved' : 'vouch_rejected', { targetId: item.targetId, targetHandle: item.targetHandle, targetName: item.targetName,
+    await emit(approve ? 'vouch_approved' : 'vouch_rejected', { key, note: cleanNote || null, targetId: item.targetId, targetHandle: item.targetHandle, targetName: item.targetName,
       authorId: item.authorId, authorName: item.authorName, rating: item.rating, text: approve ? item.text : null, staffId });
   }
   await s.setJSON(`reviewlog/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, { key, kind: item.kind, decision: approve ? 'approve' : 'reject', note: cleanNote, staffId, at: new Date().toISOString() });

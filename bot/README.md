@@ -10,7 +10,7 @@ Shows StaffCards in Discord, lets people vouch without leaving Discord, and runs
 | 🔎 | `/check user`: private recruiter summary (verified roles, vouches, rating) | everyone |
 | 🖱️ | Right-click a member → Apps → **View StaffCard** | everyone |
 | ✍️ | `/vouch user` and the **vouch panel** (`/vouch-panel`): vouches go into StaffCard's review | everyone / admins |
-| ✅ | **Review queue**: new roles and vouches appear in your staff server with Verify / Reject buttons, synced with `/admin/` on the website | StaffCard staff |
+| ✅ | **Review queue**: new roles and vouches are posted in your staff server and ping the reviewer role, with a **Review on dashboard** button. Decisions happen only on the website (`/admin/`); the Discord message then shows who approved or rejected it | StaffCard staff |
 | 🔔 | **DMs** when a role is verified or rejected and when a vouch is approved (`/notifications off` to stop) | everyone |
 | 📜 | **Activity log**: new cards, verified roles and vouches posted to a channel | admins pick the channel |
 | 🎖️ | **Auto roles**: "card holder" and "verified staff" roles, kept in sync (`/sync-roles` to force it) | admins pick the roles |
@@ -60,11 +60,11 @@ Then redeploy the website once so it picks up the key: push anything to `main`, 
 
 In each server, run **`/setup`** (needs *Manage Server*):
 
-- **Channels**: activity log, weekly spotlight, applications. In your own staff server (`STAFF_GUILD_ID`) there's also **Review queue**.
+- **Channels**: activity log, weekly spotlight, applications. In your own staff server (`STAFF_GUILD_ID`) there's also **Review queue** and **Reviewer ping** (the role to ping for new items; make it mentionable, or give the bot *Mention @everyone, @here, and All Roles*).
 - **Roles**: card holder and verified staff. The bot's role must be **above** these roles in Server Settings → Roles.
 - **Post a panel**: vouch panel and "Claim your card" in the current channel.
 
-Reviewers must be on the website's staff list (`STAFF_DISCORD_IDS` on Cloudflare); the website checks that for every Verify / Reject click.
+Reviewers sign in at `/admin/` on the website with Discord. Only accounts on the staff list (`STAFF_DISCORD_IDS` on Cloudflare) can open it.
 
 ## Images
 

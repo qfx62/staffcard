@@ -107,6 +107,11 @@ class Feed(commands.Cog):
             if review:
                 review.poke()  # type: ignore[attr-defined]
             return
+        if event["type"] in {"role_verified", "role_rejected", "vouch_approved", "vouch_rejected"} and event.get("key"):
+            review = self.bot.get_cog("Review")
+            if review:  # show the dashboard decision on the Discord review message
+                await review.decided(event["key"], event["type"] in {"role_verified", "vouch_approved"},  # type: ignore[attr-defined]
+                                     event.get("staffId"), event.get("note"))
         for user_id, view in dm_for(event):
             await self.dm(user_id, view)
         view = log_for(event)

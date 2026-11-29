@@ -7,7 +7,7 @@ from typing import Any
 
 from .config import config
 
-SETTINGS = ("log_channel", "spotlight_channel", "applications_channel", "review_channel", "verified_role", "member_role")
+SETTINGS = ("log_channel", "spotlight_channel", "applications_channel", "review_channel", "verified_role", "member_role", "reviewer_role")
 
 
 class Database:
@@ -25,6 +25,11 @@ class Database:
             CREATE TABLE IF NOT EXISTS dm_optout (user_id INTEGER PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS jobs (job_id TEXT PRIMARY KEY, guild_id INTEGER, channel_id INTEGER, message_id INTEGER);
         """)
+        # Settings added after the first release: add their columns to existing databases.
+        have = {r["name"] for r in self.conn.execute("PRAGMA table_info(guilds)").fetchall()}
+        for name in SETTINGS:
+            if name not in have:
+                self.conn.execute(f"ALTER TABLE guilds ADD COLUMN {name} INTEGER")
 
     def _q(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
         with self.lock:

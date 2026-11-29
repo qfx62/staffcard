@@ -21,6 +21,7 @@ ROLES = [
     ("member_role", "Card holder role", "Given to everyone with a published card"),
     ("verified_role", "Verified staff role", "Given to anyone with at least one verified role"),
 ]
+STAFF_PING = ("reviewer_role", "Reviewer ping", "Pinged in the review queue when a new role or vouch needs review (staff server only)")
 
 
 def mention(kind: str, value: int | None) -> str:
@@ -41,9 +42,10 @@ class SetupPanel(Card):
             self.text(f"**{label}** · {mention('channel', s.get(key))}\n-# {hint}")
             self.row(self.channel_picker(key, label))
         self.divider()
-        for key, label, hint in ROLES:
+        roles = ROLES + ([STAFF_PING] if guild.id == config.staff_guild_id else [])
+        for key, label, hint in roles:
             self.text(f"**{label}** · {mention('role', s.get(key))}\n-# {hint}")
-            self.row(self.role_picker(key, label))
+            self.row(self.role_picker(key, label, assign=key != "reviewer_role"))
         self.divider()
         self.text("**Post a panel in this channel**")
         post_vouch = discord.ui.Button(label="Vouch panel", emoji="✍️", style=discord.ButtonStyle.secondary)
@@ -61,12 +63,12 @@ class SetupPanel(Card):
         select.callback = chosen  # type: ignore[method-assign]
         return select
 
-    def role_picker(self, key: str, label: str) -> discord.ui.RoleSelect:
+    def role_picker(self, key: str, label: str, *, assign: bool = True) -> discord.ui.RoleSelect:
         select = discord.ui.RoleSelect(placeholder=label, min_values=0, max_values=1)
 
         async def chosen(interaction: discord.Interaction) -> None:
             role = select.values[0] if select.values else None
-            if role is not None:
+            if role is not None and assign:  # roles the bot gives out must sit below its own role
                 me = self.guild.me
                 if role.managed or role.is_default() or role >= me.top_role:
                     await interaction.response.send_message(view=notice("error", "I can't give that role",
