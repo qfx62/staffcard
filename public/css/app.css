@@ -415,7 +415,13 @@ h1.title{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;li
 .badge-wrap[data-tilt] .bc-sec{transform:translateZ(8px)}
 .badge-wrap[data-tilt] .bc-glare{transform:translateZ(40px)}
 .badge-wrap.hovering .bc-glare{opacity:1}
-.badge-wrap.hovering .bc-edge{opacity:1;animation:none}
+.badge-wrap[data-tilt] .bc-edge{background:none;opacity:1}
+.badge-wrap[data-tilt] .bc-edge::before,.badge-wrap[data-tilt] .bc-edge::after{content:"";position:absolute;inset:0;transition:opacity .45s;
+  background:conic-gradient(from var(--edge-angle),transparent 0deg,color-mix(in srgb,var(--t1) 90%,#fff) 40deg,var(--t2) 80deg,transparent 140deg,transparent 220deg,var(--t3) 280deg,transparent 340deg)}
+.badge-wrap[data-tilt] .bc-edge::before{--edge-angle:var(--ang);opacity:.55}
+.badge-wrap[data-tilt] .bc-edge::after{--edge-angle:var(--hover-ang,200deg);opacity:0}
+.badge-wrap.hovering .bc-edge::before{opacity:0}
+.badge-wrap.hovering .bc-edge::after{opacity:1}
 .badge-wrap[data-tilt]::after{transition:transform .6s,opacity .6s}
 .badge-wrap.hovering::after{opacity:.85;transform:scale(1.08)}
 
