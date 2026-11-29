@@ -96,7 +96,7 @@ Everything that links to a profile uses it:
 
 Wildcard subdomains stay off until every item passes:
 - [ ] Wildcard DNS `*.staffcard.{domain}` points to the host.
-- [ ] A wildcard TLS certificate is issued and renews automatically. On Netlify, wildcard subdomains need the domain on Netlify DNS and a plan that supports them. Confirm before choosing.
+- [ ] A wildcard TLS certificate is issued and renews automatically. On Cloudflare, wildcard subdomains need the domain on Cloudflare DNS and a Worker route for `*.staffcard.{domain}`. Confirm before enabling.
 - [ ] Hostname routing maps `{handle}.staffcard.{domain}` to the profile renderer, for example an edge function reading the `Host` header.
 - [ ] Reserved handles and unknown or unpublished hosts return a 404, not the homepage.
 - [ ] Cookies for the dashboard and auth are scoped to the main domain only, never to `*.staffcard.{domain}`, so user-controlled subdomains can't read sessions.

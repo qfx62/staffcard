@@ -14,11 +14,11 @@ globalThis.__staffcardTestStore = {
 };
 process.env.SESSION_SECRET = 'test-secret-'.padEnd(48, 'x');
 
-const { sessionCookie } = await import('../netlify/lib/server.mjs');
-const account = (await import('../netlify/functions/account.mjs')).default;
-const page = (await import('../netlify/functions/profile-page.mjs')).default;
-const avatar = (await import('../netlify/functions/avatar.mjs')).default;
-const auth = (await import('../netlify/functions/auth.mjs')).default;
+const { sessionCookie } = await import('../server/server.mjs');
+const account = (await import('../server/account.mjs')).default;
+const page = (await import('../server/profile-page.mjs')).default;
+const avatar = (await import('../server/avatar.mjs')).default;
+const auth = (await import('../server/auth.mjs')).default;
 
 const ORIGIN = 'https://staffcard-test.netlify.app';
 const cookieFor = (id) => sessionCookie(id).split(';')[0];

@@ -4,8 +4,8 @@
 //   POST /api/handle {handle}       claim a handle (once)
 //   PUT  /api/profile {content}     save the draft content
 //   POST /api/profile {action}      publish | unpublish
-import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboardingContent } from '../../public/js/shared.mjs';
-import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, store, urlFor } from '../lib/server.mjs';
+import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboardingContent } from '../public/js/shared.mjs';
+import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, store, urlFor } from './server.mjs';
 
 async function readJson(req) {
   if (+(req.headers.get('content-length') || 0) > 64_000) return null;
@@ -123,5 +123,3 @@ export default async (req) => {
 
   return fail(404, 'Not found.');
 };
-
-export const config = { path: ['/api/me', '/api/handle', '/api/profile', '/api/onboarding'] };

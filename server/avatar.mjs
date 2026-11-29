@@ -1,7 +1,7 @@
 // Avatars.
 //   POST /api/avatar        upload (the editor sends a 256x256 WebP or PNG it already resized)
 //   GET  /api/avatar/:id    serve an uploaded avatar
-import { fail, json, loadAccount, sameOrigin, sessionUser, store } from '../lib/server.mjs';
+import { fail, json, loadAccount, sameOrigin, sessionUser, store } from './server.mjs';
 
 const MAX = 400_000;
 function sniff(buf) {
@@ -49,5 +49,3 @@ export default async (req, context) => {
 
   return fail(405, 'Method not allowed.');
 };
-
-export const config = { path: ['/api/avatar', '/api/avatar/:id'] };

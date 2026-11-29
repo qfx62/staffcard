@@ -1,7 +1,7 @@
 // Public portfolio: GET /u/:handle
 // Serves published profiles only. Drafts, unknown and reserved handles get the 404 page.
-import { AVAILABILITY, esc, handleKey, handleProblem, renderCard } from '../../public/js/shared.mjs';
-import { avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from '../lib/server.mjs';
+import { AVAILABILITY, esc, handleKey, handleProblem, renderCard } from '../public/js/shared.mjs';
+import { avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from './server.mjs';
 
 const shell = ({ title, description, canonical, image, body, status = 200, noindex = false }) =>
   new Response(`<!doctype html>
@@ -89,5 +89,3 @@ export default async (req, context) => {
     }),
   });
 };
-
-export const config = { path: '/u/:handle' };

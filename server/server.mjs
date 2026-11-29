@@ -1,11 +1,12 @@
 // Server-only helpers shared by the functions: config, sessions, storage, responses.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { getStore } from '@netlify/blobs';
-import { cleanAppearance, emptyContent, handleKey, profileUrl } from '../../public/js/shared.mjs';
+import { cleanAppearance, emptyContent, handleKey, profileUrl } from '../public/js/shared.mjs';
 
 /* ---------------- config ---------------- */
 
-const env = (k, d = '') => (globalThis.Netlify?.env?.get(k) ?? process.env[k] ?? d);
+// The platform adapter (functions/_lib.js on Cloudflare) sets the request's env bindings here.
+export const env = (k, d = '') =>
+  globalThis.__staffcardEnv?.[k] ?? (typeof process !== 'undefined' ? process.env?.[k] : undefined) ?? d;
 
 export function siteConfig(req) {
   const origin = (env('PUBLIC_ORIGIN') || new URL(req.url).origin).replace(/\/$/, '');
@@ -88,7 +89,11 @@ export const randomToken = (n = 24) => randomBytes(n).toString('base64url');
  * vouches/{id}      StaffCard records: approved vouches (members can't write these)
  * avatars/{id}      uploaded avatar bytes
  */
-export const store = () => globalThis.__staffcardTestStore ?? getStore({ name: 'staffcard', consistency: 'strong' });
+export const store = () => {
+  const s = globalThis.__staffcardTestStore ?? globalThis.__staffcardStore;
+  if (!s) throw new Error('No storage configured (is the D1 binding "DB" set?)');
+  return s;
+};
 
 export async function loadAccount(id) {
   const s = store();

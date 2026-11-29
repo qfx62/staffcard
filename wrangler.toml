@@ -1,0 +1,17 @@
+# Cloudflare Pages project: static pages in public/, API + profiles in functions/.
+name = "staffcard"
+pages_build_output_dir = "public"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "staffcard"
+# Filled in after `npx wrangler d1 create staffcard`.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Secrets are never stored here. Set them with:
+#   npx wrangler pages secret put DISCORD_CLIENT_ID
+#   npx wrangler pages secret put DISCORD_CLIENT_SECRET
+#   npx wrangler pages secret put SESSION_SECRET
+# For local dev, put the same keys in .dev.vars (git-ignored).

@@ -2,10 +2,9 @@
 //   GET /api/auth/login     -> Discord consent screen
 //   GET /api/auth/callback  -> creates or updates the account, starts the session
 //   GET /api/auth/logout    -> ends the session
-import { emptyContent } from '../../public/js/shared.mjs';
-import { clearSessionCookie, cookie, randomToken, readCookie, redirect, sessionCookie, siteConfig, store } from '../lib/server.mjs';
+import { emptyContent } from '../public/js/shared.mjs';
+import { clearSessionCookie, cookie, env, randomToken, readCookie, redirect, sessionCookie, siteConfig, store } from './server.mjs';
 
-const env = (k) => globalThis.Netlify?.env?.get(k) ?? process.env[k] ?? '';
 const STATE = 'sc_oauth';
 const callbackUrl = (req) => `${siteConfig(req).origin}/api/auth/callback`;
 const back = (reason) => redirect(`/signup?error=${encodeURIComponent(reason)}`);
@@ -78,5 +77,3 @@ export default async (req, context) => {
 
   return new Response('Not found', { status: 404 });
 };
-
-export const config = { path: '/api/auth/:action' };
