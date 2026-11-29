@@ -1,0 +1,56 @@
+"""/card, /check and the "View StaffCard" right-click menu."""
+from __future__ import annotations
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from ..api import api
+from ..render import card_view, missing_view
+from ..ui import respond
+
+
+async def show_card(interaction: discord.Interaction, user: discord.abc.User | None, *, handle: str | None = None,
+                    compact: bool = False, ephemeral: bool = False) -> None:
+    await interaction.response.defer(ephemeral=ephemeral, thinking=True)
+    if handle:
+        card = await api.card(handle=handle.lstrip("@").strip())
+        is_self = card.get("discordId") == str(interaction.user.id)
+        name = f"@{handle.lstrip('@')}"
+    else:
+        target = user or interaction.user
+        card = await api.card(discord_id=target.id)
+        is_self, name = target.id == interaction.user.id, target.display_name
+    if not card.get("found") or not card.get("published"):
+        await respond(interaction, missing_view(is_self=is_self, name=name, draft=bool(card.get("found"))), ephemeral=ephemeral)
+        return
+    await respond(interaction, card_view(card, compact=compact, vouch_button=not is_self), ephemeral=ephemeral)
+
+
+class Cards(commands.Cog):
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+        self.menu = app_commands.ContextMenu(name="View StaffCard", callback=self.view_menu)
+        bot.tree.add_command(self.menu)
+
+    async def cog_unload(self) -> None:
+        self.bot.tree.remove_command(self.menu.name, type=self.menu.type)
+
+    @app_commands.command(name="card", description="Show someone's StaffCard (or yours).")
+    @app_commands.describe(user="Whose card to show", handle="Or look up a StaffCard handle, e.g. nova")
+    @app_commands.checks.cooldown(1, 4)
+    async def card(self, interaction: discord.Interaction, user: discord.User | None = None, handle: str | None = None) -> None:
+        await show_card(interaction, user, handle=handle)
+
+    @app_commands.command(name="check", description="Private recruiter check: verified roles, vouches and rating.")
+    @app_commands.describe(user="The applicant to check")
+    @app_commands.checks.cooldown(1, 3)
+    async def check(self, interaction: discord.Interaction, user: discord.User) -> None:
+        await show_card(interaction, user, compact=True, ephemeral=True)
+
+    async def view_menu(self, interaction: discord.Interaction, user: discord.User) -> None:
+        await show_card(interaction, user, ephemeral=True)
+
+
+async def setup(bot: commands.Bot) -> None:
+    await bot.add_cog(Cards(bot))

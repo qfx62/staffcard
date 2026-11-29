@@ -1,0 +1,1 @@
+"""StaffCard Discord bot."""
