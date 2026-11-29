@@ -103,7 +103,7 @@ body{background:var(--bg);overflow-x:hidden}
 .demo-note{font-size:12.5px;color:var(--accent-hi);background:rgba(139,92,246,.12);border:1px solid rgba(167,139,250,.28);border-radius:999px;padding:5px 12px}
 
 /* ---------- right showcase ---------- */
-.ob-right{position:sticky;top:20px;height:calc(100vh - 40px);border-radius:var(--radius-lg);overflow:hidden;isolation:isolate;transition:background .6s;
+.ob-right{position:sticky;top:20px;height:calc(100vh - 40px);border-radius:var(--radius-lg);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(196,181,253,.18) transparent;isolation:isolate;transition:background .6s;
   background:radial-gradient(70% 55% at 30% 0%,rgba(255,255,255,.09),transparent 60%),radial-gradient(80% 60% at 50% 110%,rgba(109,61,245,.45),transparent 65%),linear-gradient(180deg,#141022,#0b0816);
   border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:clamp(24px,5vh,52px) clamp(20px,3vw,48px) 0}
 .ob-right .tint{position:absolute;inset:auto 0 0 0;height:60%;z-index:-1;background:radial-gradient(80% 70% at 50% 110%,var(--glow,rgba(109,61,245,.45)),transparent 70%);transition:background .6s}
@@ -116,18 +116,42 @@ body{background:var(--bg);overflow-x:hidden}
 .show-title.swap{opacity:0;transform:translateY(8px)}
 .show-sub{font-size:13.5px;color:var(--muted);text-align:center;max-width:380px;margin-top:10px;line-height:1.5;min-height:3em;transition:opacity .35s}
 .show-sub.swap{opacity:0}
-.stage{flex:1;width:100%;display:flex;justify-content:center;align-items:flex-start;perspective:1800px;margin-top:clamp(14px,3vh,32px)}
-.stage .tilt{width:min(600px,100%);transform:rotateX(9deg) rotateY(-11deg) rotateZ(1.5deg);transform-style:preserve-3d;transition:transform 1s cubic-bezier(.22,.7,.2,1);animation:float 7s ease-in-out infinite}
-.ob[data-step="2"] .stage .tilt{transform:rotateX(7deg) rotateY(10deg) rotateZ(-1.5deg)}
-.ob[data-step="3"] .stage .tilt{transform:rotateX(10deg) rotateY(-6deg) rotateZ(1deg) translateY(-150px)}
-.ob[data-step="4"] .stage .tilt{transform:rotateX(0) rotateY(0) rotateZ(0) scale(1.02)}
-.ob[data-step="5"] .stage .tilt{transform:rotateX(6deg) rotateY(8deg) rotateZ(-1deg)}
-.ob[data-step="6"] .stage .tilt{transform:rotateX(0) rotateY(0) rotateZ(0) scale(1.02)}
-.stage .tilt::after{content:"";position:absolute;left:8%;right:8%;bottom:-30px;height:60px;border-radius:50%;background:var(--glow,rgba(109,61,245,.6));filter:blur(40px);z-index:-1;opacity:.7;transition:background .6s}
-@keyframes float{50%{translate:0 -8px}}
-.stage .pc{box-shadow:0 60px 120px -40px rgba(0,0,0,.95),0 0 0 1px rgba(167,139,250,.18);pointer-events:none}
 .flash{animation:flash .6s ease}
 @keyframes flash{0%{filter:brightness(1.35)}100%{filter:none}}
+
+
+/* ---------- hanging badge: mount -> strap -> clip -> card slot, all on one centre line ---------- */
+.lanyard{--strap:88px;width:100%;display:flex;flex-direction:column;align-items:center;padding:clamp(12px,2.4vh,24px) 0 48px}
+.ly-mount{position:relative;z-index:2;width:68px;height:20px;border-radius:7px;
+  background:linear-gradient(180deg,#55516a,#2a2734 55%,#18161f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 3px rgba(0,0,0,.55),0 6px 14px -4px rgba(0,0,0,.8)}
+.ly-mount::before,.ly-mount::after{content:"";position:absolute;top:7px;width:6px;height:6px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#d6d2e6,#6b6780 55%,#2a2734)}
+.ly-mount::before{left:9px} .ly-mount::after{right:9px}
+.ly-strap{position:relative;z-index:1;width:30px;height:var(--strap);margin-top:-6px;border-radius:2px;
+  background:
+    repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px),
+    linear-gradient(90deg,#4521b8,#7448f6 28%,#8a62ff 52%,#6a3cf0 78%,#3f1ea8);
+  box-shadow:0 8px 16px -8px rgba(0,0,0,.85)}
+.ly-strap::before{content:"";position:absolute;inset:0 4px;border-left:1px dashed rgba(255,255,255,.38);border-right:1px dashed rgba(255,255,255,.38)}
+.ly-strap::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 18%,transparent 82%,rgba(0,0,0,.4))}
+.ly-clip{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;margin-top:-5px}
+.ly-clip-head{position:relative;width:46px;height:24px;border-radius:7px 7px 10px 10px;
+  background:linear-gradient(180deg,#5d596d,#2d2a36 45%,#16141c);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 3px rgba(0,0,0,.6),0 6px 12px -4px rgba(0,0,0,.85)}
+.ly-clip-head::after{content:"";position:absolute;left:50%;top:8px;width:8px;height:8px;margin-left:-4px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#cfcbe0,#5d596d 60%,#1c1a22)}
+.ly-clip-hook{width:30px;height:34px;margin-top:-3px;border:4px solid #34303e;border-top:0;border-radius:0 0 12px 12px;
+  box-shadow:inset 0 -1px 0 rgba(255,255,255,.14),0 3px 6px rgba(0,0,0,.55)}
+/* The hook's bottom bar lands in the middle of the card's slot (slot: top 14px, 12px tall). */
+.ly-card{position:relative;z-index:1;width:min(680px,100%);margin-top:-22px;transform-origin:50% -120px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.ly-card::after{content:"";position:absolute;left:10%;right:10%;bottom:-36px;height:70px;border-radius:50%;z-index:-1;filter:blur(36px);opacity:.55;
+  background:var(--glow,rgba(109,61,245,.6));transition:background .6s}
+.ly-card.nudge{animation:nudge .9s cubic-bezier(.3,1.4,.5,1)}
+@keyframes nudge{25%{transform:rotate(.8deg)}60%{transform:rotate(-.4deg)}100%{transform:none}}
+.ob-right::-webkit-scrollbar{width:8px}
+.ob-right::-webkit-scrollbar-thumb{background:rgba(196,181,253,.18);border-radius:8px}
 
 /* ---------- done screen ---------- */
 .avatars{display:flex;align-items:center;margin-bottom:26px}
@@ -145,7 +169,10 @@ body{background:var(--bg);overflow-x:hidden}
 
 @media (max-width:980px){
   .ob{grid-template-columns:1fr;padding:12px}
-  .ob-right{display:none}
+  .ob-right{position:relative;top:auto;height:auto;overflow:visible;padding:28px 14px 0;margin-top:4px}
+  .lanyard{--strap:56px;padding-bottom:36px}
+  .show-title{min-height:0}
+  .show-sub{min-height:0}
   .ob-left{min-height:calc(100vh - 24px);padding:6px 8px 18px}
 }
 @media (max-width:480px){
@@ -157,7 +184,7 @@ body{background:var(--bg);overflow-x:hidden}
   .choice{min-height:78px}
 }
 @media (prefers-reduced-motion:reduce){
-  .step.active,.stage .tilt,.dot{animation:none}
+  .step.active,.ly-card,.dot{animation:none!important;transition:none}
 }
 </style>
 </head>
@@ -304,12 +331,17 @@ body{background:var(--bg);overflow-x:hidden}
     <span class="badge">Live preview</span>
     <h2 class="show-title" id="showTitle"></h2>
     <p class="show-sub" id="showSub"></p>
-    <div class="stage"><div class="tilt" id="preview"></div></div>
+    <div class="lanyard">
+      <span class="ly-mount"></span>
+      <span class="ly-strap"></span>
+      <span class="ly-clip"><span class="ly-clip-head"></span><span class="ly-clip-hook"></span></span>
+      <div class="ly-card" id="preview"></div>
+    </div>
   </aside>
 </div>
 
 <script type="module">
-import { SPECIALTY_PRESETS, THEMES, DEFAULT_THEME, LIMITS, esc, handleKey, handleProblem, onboardingContent, profileUrl, renderCard } from '../js/shared.mjs';
+import { SPECIALTY_PRESETS, THEMES, DEFAULT_THEME, LIMITS, esc, handleKey, handleProblem, onboardingContent, profileUrl, renderBadge, cleanContent } from '../js/shared.mjs';
 const $ = (id) => document.getElementById(id);
 const ob = $('ob'), form = $('form');
 const ICONS = {
@@ -338,6 +370,27 @@ const SHOW = {
 let step = 1, me = null, demo = false, config = { origin: location.origin, mode: 'path' };
 let avatarUrl = new URL('../img/avatars/samurai-cat.webp', location.href).href;
 let skipRole = false, handleOk = false, handleSeq = 0, handleTimer;
+// ?sample (preview only): a fully populated profile, to check the badge with real-looking data.
+const sample = new URLSearchParams(location.search).has('sample');
+const SAMPLE = {
+  content: cleanContent({
+    displayName: 'nova', headline: 'Moderator & community manager', availability: 'open',
+    bio: 'Three years keeping large Minecraft and gaming communities calm. I run reports, appeals and weekly events, and I train new mods.',
+    specialties: ['Moderation', 'Support tickets', 'Events', 'Community'],
+    roles: [
+      { id: 'rsample001', server: 'Emberfall SMP', role: 'Admin', start: '2026-06', end: '', members: 41000, summary: 'Lead a team of 12 mods, handle appeals and partnerships.' },
+      { id: 'rsample002', server: 'Kraken Network', role: 'Moderator', start: '2026-02', end: '2026-06' },
+      { id: 'rsample003', server: 'Pixel Haven', role: 'Support', start: '2025-11', end: '2026-02' },
+    ],
+    links: [{ label: '', url: 'https://discord.gg/emberfall' }, { label: 'Portfolio', url: 'https://nova.example.com' }],
+  }).content,
+  verification: { roles: { rsample001: 'verified', rsample002: 'verified', rsample003: 'in_review' } },
+  vouches: { approved: [
+    { author: 'Captainwolf', rating: 5, text: 'Calm under pressure and fair with every report. Best mod we have had.' },
+    { author: 'eqx', rating: 5, text: 'Ran our summer event start to finish. Would hire again.' },
+    { author: 'Dolphin', rating: 4, text: 'Quick to respond and great with new members.' },
+  ] },
+};
 
 /* ---------- tiles ---------- */
 $('tiles').innerHTML = [...SPECIALTY_PRESETS, 'Other'].map((s) => `
@@ -396,7 +449,9 @@ function preview() {
   const handle = a.handle || me?.user?.handle || 'yourname';
   const t = THEMES[a.theme] || THEMES[DEFAULT_THEME];
   ob.style.setProperty('--glow', `color-mix(in srgb, ${t.via} 55%, transparent)`);
-  const html = renderCard({ profile: { handle, avatarUrl, content, url: profileUrl(handle, config) }, appearance: { theme: a.theme }, verification: { roles: {} }, vouches: {} });
+  const data = sample ? SAMPLE : { content, verification: { roles: {} }, vouches: {} };
+  const html = renderBadge({ profile: { handle, avatarUrl, content: data.content, url: profileUrl(handle, config) },
+    appearance: { theme: a.theme }, verification: data.verification, vouches: data.vouches, interactive: false });
   if (html !== lastHtml) { $('preview').innerHTML = html; lastHtml = html; }
 }
 
@@ -453,7 +508,7 @@ form.addEventListener('change', (e) => {
   if (e.target.name === 'current' && e.target.checked) form.elements.end.value = '';
   if (e.target.name === 'intent') setTimeout(() => valid(1) && step === 1 && $('next').focus(), 0);
   update();
-  $('preview').classList.remove('flash'); void $('preview').offsetWidth; $('preview').classList.add('flash');
+  $('preview').classList.remove('nudge'); void $('preview').offsetWidth; $('preview').classList.add('nudge');
 });
 $('skipRole').onclick = () => { skipRole = !skipRole; update(); };
 $('back').onclick = () => step > 1 && go(step - 1, -1);

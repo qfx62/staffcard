@@ -256,3 +256,105 @@ export function renderCard({ profile, appearance = {}, verification = {}, vouche
     <footer class="pc-foot"><span>${esc((profile.url || `staffcard/u/${profile.handle || 'handle'}`).replace(/^https?:\/\//, ''))}</span><span class="pc-mark">Roles and vouches checked by StaffCard</span></footer>
   </article>`;
 }
+
+
+/* ---------------- ID badge layout (onboarding preview) ----------------
+ * Same data as renderCard, laid out as a hanging staff badge:
+ * overview (identity, main role, availability, stats, share), then About,
+ * Staff history + Approved vouches (side by side when the card is wide), then links.
+ */
+const ICON = {
+  role: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  vouch: '<path d="M7 11H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4-4 4.5M17 11h-3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4-4 4.5"/>',
+  about: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  share: '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  discord: '<path d="M8.5 15.5c2 1 5 1 7 0M9 11.5h.01M15 11.5h.01"/><path d="M7.5 6.5a14 14 0 0 1 9 0c1.6 2.3 2.6 5 2.5 8.5a11 11 0 0 1-4 2l-1-1.8M9 15.2 8 17a11 11 0 0 1-4-2C3.9 11.5 4.9 8.8 6.5 6.5"/>',
+  link: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+};
+const icon = (k, cls = 'bc-ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+const isDiscord = (url) => { try { return /(^|\.)(discord\.gg|discord\.com|discordapp\.com)$/.test(new URL(url).hostname); } catch { return false; } };
+
+export function mainRole(c) {
+  if (c.headline) return c.headline;
+  const r = c.roles.find((x) => !x.end) || c.roles[0];
+  if (r) return `${r.role} at ${r.server}`;
+  return c.specialties[0] ? `${c.specialties[0]} staff` : 'Discord staff';
+}
+
+export function renderBadge({ profile, appearance = {}, verification = {}, vouches = {}, interactive = true }) {
+  const c = profile.content || emptyContent();
+  const a = cleanAppearance(appearance);
+  const states = verification.roles || {};
+  const approved = Array.isArray(vouches.approved) ? vouches.approved : [];
+  const verified = c.roles.filter((r) => states[r.id] === 'verified').length;
+  const av = AVAILABILITY[c.availability] || AVAILABILITY.open;
+  const rating = approved.length ? approved.reduce((s, v) => s + (+v.rating || 0), 0) / approved.length : null;
+  const url = profile.url || `staffcard/u/${profile.handle || 'handle'}`;
+  const stars = (n) => `<span class="pc-stars" aria-label="${n} of 5 stars">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
+
+  const roles = c.roles.length ? `<ul class="bc-list">${c.roles.map((r) => {
+    const st = VERIFY_STATES[states[r.id]] || VERIFY_STATES.none;
+    const when = [fmtMonth(r.start), r.end ? fmtMonth(r.end) : (r.start ? 'Present' : '')].filter(Boolean).join(' – ');
+    return `<li class="bc-item">
+      <span class="bc-item-ico">${icon('role')}</span>
+      <div class="bc-item-main">
+        <b>${esc(r.role)}</b><span>${esc(r.server)}${r.members ? ` · ${fmtMembers(r.members)} members` : ''}</span><small>${esc(when)}</small>
+        ${r.summary ? `<p>${esc(r.summary)}</p>` : ''}
+      </div>
+      <em class="bc-state ${st.cls}">${states[r.id] === 'verified' ? icon('check', 'bc-tick') : ''}${st.label}</em>
+    </li>`;
+  }).join('')}</ul>` : `<p class="bc-empty">No roles yet. Roles you add appear here and show <b>Verified</b> once StaffCard confirms them with the server.</p>`;
+
+  const vouchList = approved.length ? `<ul class="bc-list">${approved.slice(0, 4).map((v) => `<li class="bc-item">
+      <span class="bc-item-ico">${icon('vouch')}</span>
+      <div class="bc-item-main"><p class="bc-quote">${esc(v.text)}</p><span>${esc(v.author)} ${stars(Math.max(0, Math.min(5, Math.round(+v.rating))))}</span></div>
+    </li>`).join('')}</ul>` : `<p class="bc-empty">No approved vouches yet. People you've worked with can vouch for you, and each vouch is reviewed before it counts.</p>`;
+
+  const links = c.links.length ? `<footer class="bc-links">${c.links.map((l) => {
+    const d = isDiscord(l.url);
+    return `<a class="bc-link" href="${esc(l.url)}" rel="nofollow noopener ugc" target="_blank"${interactive ? '' : ' tabindex="-1"'}>${icon(d ? 'discord' : 'link')}<span>${esc(d && (!l.label || /^(www\.)?discord(app)?\.(gg|com)$/i.test(l.label)) ? 'Discord' : (l.label || 'Portfolio'))}</span></a>`;
+  }).join('')}</footer>` : '';
+
+  return `<article class="bc" data-theme="${a.theme}" style="${themeStyle(a.theme)}" aria-label="${esc(c.displayName)}'s StaffCard">
+    <span class="bc-slot" aria-hidden="true"></span>
+    <header class="bc-overview">
+      <div class="bc-id">
+        <span class="bc-ring"><img class="bc-avatar" src="${esc(profile.avatarUrl)}" alt="" width="76" height="76"></span>
+        <div class="bc-who">
+          <h1 class="bc-name">${esc(c.displayName || 'Your name')}${verified ? `<span class="bc-verified" title="Has verified roles">${icon('check', 'bc-tick')}</span>` : ''}</h1>
+          <p class="bc-handle">@${esc(profile.handle || 'handle')}</p>
+          <p class="bc-role">${esc(mainRole(c))}</p>
+        </div>
+        <button class="bc-share" type="button" data-share="${esc(url)}"${interactive ? '' : ' tabindex="-1"'}>${icon('share')}<span>Share profile</span></button>
+      </div>
+      <div class="bc-meta">
+        <span class="pc-avail tone-${av.tone}"><i></i>${esc(av.label)}</span>
+        <ul class="bc-stats">
+          <li><b>${verified}</b> ${verified === 1 ? 'verified role' : 'verified roles'}</li>
+          <li><b>${approved.length}</b> ${approved.length === 1 ? 'approved vouch' : 'approved vouches'}</li>
+          ${rating ? `<li><b>${rating.toFixed(1)}</b> ${stars(Math.round(rating))}</li>` : ''}
+        </ul>
+      </div>
+    </header>
+
+    <section class="bc-sec">
+      <h2>${icon('about')}About</h2>
+      ${c.bio ? `<p class="bc-bio">${esc(c.bio).replace(/\n/g, '<br>')}</p>` : `<p class="bc-empty">No bio yet.</p>`}
+      ${c.specialties.length ? `<ul class="chips">${c.specialties.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+    </section>
+
+    <div class="bc-cols">
+      <section class="bc-sec">
+        <h2>${icon('role')}Staff history<span>${verified} of ${c.roles.length} verified</span></h2>
+        ${roles}
+      </section>
+      <section class="bc-sec">
+        <h2>${icon('vouch')}Approved vouches<span>${approved.length}</span></h2>
+        ${vouchList}
+      </section>
+    </div>
+    ${links}
+    <div class="bc-foot"><span>${esc(url.replace(/^https?:\/\//, ''))}</span><span>Roles and vouches checked by StaffCard</span></div>
+  </article>`;
+}
