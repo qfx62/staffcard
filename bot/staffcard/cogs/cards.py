@@ -6,6 +6,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from ..api import api
+from ..media import fix_avatars
 from ..render import card_view, missing_view
 from ..ui import respond
 
@@ -24,6 +25,7 @@ async def show_card(interaction: discord.Interaction, user: discord.abc.User | N
     if not card.get("found") or not card.get("published"):
         await respond(interaction, missing_view(is_self=is_self, name=name, draft=bool(card.get("found"))), ephemeral=ephemeral)
         return
+    await fix_avatars(card)
     await respond(interaction, card_view(card, compact=compact, vouch_button=not is_self), ephemeral=ephemeral)
 
 

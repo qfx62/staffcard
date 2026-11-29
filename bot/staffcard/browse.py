@@ -10,6 +10,7 @@ import discord
 
 from .api import api
 from .errors import report
+from .media import fix_avatars
 from .render import experience, role_line, voucher_avatar, vouch_block
 from .ui import Card, hex_color, link_button, safe, stars
 
@@ -67,7 +68,7 @@ def browse_view(card: dict[str, Any], kind: str, page: int) -> Card:
 async def _load(interaction: discord.Interaction, discord_id: int) -> dict[str, Any] | None:
     card = await api.card(discord_id=discord_id)
     if card.get("found") and card.get("published"):
-        return card
+        return await fix_avatars(card)
     return None
 
 

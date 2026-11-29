@@ -56,11 +56,8 @@ def fmt_members(n: Any) -> str:
 
 
 def voucher_avatar(v: dict[str, Any]) -> str:
-    """The voucher's picture, or one of Discord's default avatars picked from their name."""
-    if v.get("avatar"):
-        return v["avatar"]
-    seed = sum(ord(c) for c in str(v.get("author") or "?"))
-    return f"https://cdn.discordapp.com/embed/avatars/{seed % 6}.png"
+    """The voucher's picture, or StaffCard's default picture (media.fix_avatars also swaps broken ones)."""
+    return v.get("avatar") or f"{config.site}/img/default-avatar.png"
 
 
 def plural(n: int, one: str, many: str | None = None) -> str:

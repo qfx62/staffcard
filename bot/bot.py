@@ -49,7 +49,9 @@ class StaffCardBot(commands.Bot):
         log.info("online as %s in %d servers", self.user, len(self.guilds))
 
     async def close(self) -> None:
+        from staffcard import media
         await api.close()
+        await media.close()
         await super().close()
 
 

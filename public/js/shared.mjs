@@ -401,10 +401,19 @@ function roleItem(r, state, { full = false } = {}) {
     </li>`;
 }
 
-/** The voucher's picture, or their initial when we don't have one. */
-const voucherAvatar = (v) => (v.avatar
-  ? `<img class="bc-vav" src="${esc(v.avatar)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">`
-  : `<span class="bc-vav bc-vav-i" style="--h:${hue(v.author || '?')}" aria-hidden="true">${esc(initials(v.author || '?').slice(0, 1))}</span>`);
+export const DEFAULT_AVATAR = '/img/default-avatar.png';
+
+/** The voucher's picture, or the default one when we don't have it (broken links are swapped by wireAvatarFallback). */
+const voucherAvatar = (v) => `<img class="bc-vav" src="${esc(v.avatar || DEFAULT_AVATAR)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">`;
+
+/** Any profile picture that fails to load (deleted or changed on Discord) shows the default picture instead. */
+export function wireAvatarFallback(root = document) {
+  const SEL = 'img.bc-vav, img.bc-avatar, img.avatar-fallback';
+  const swap = (img) => { if (img.dataset.fallback) return; img.dataset.fallback = '1'; img.src = DEFAULT_AVATAR; };
+  root.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.matches(SEL)) swap(e.target); }, true);
+  // Images that already failed before this script ran.
+  root.querySelectorAll(SEL).forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) swap(img); });
+}
 
 function vouchItem(v, { interactive = true, full = false } = {}) {
   const n = clampStars(v.rating);

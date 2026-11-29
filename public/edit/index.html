@@ -122,7 +122,8 @@
 </template>
 
 <script type="module">
-import { DEFAULT_THEME, LIMITS, THEMES, cleanContent, esc, renderBadgeBlock } from '/js/shared.mjs';
+import { DEFAULT_THEME, LIMITS, THEMES, cleanContent, esc, renderBadgeBlock, wireAvatarFallback } from '/js/shared.mjs';
+wireAvatarFallback();
 import { enhanceDateInputs } from '/js/datepicker.mjs';
 const theme = () => document.querySelector('input[name="theme"]:checked')?.value || DEFAULT_THEME;
 document.getElementById('swatches').innerHTML = Object.entries(THEMES).map(([key, t]) => `

@@ -134,10 +134,10 @@ export function avatarUrl(user, content, origin = '') {
     const ext = user.discordAvatar.startsWith('a_') ? 'gif' : 'png';
     return `https://cdn.discordapp.com/avatars/${user.discordId}/${user.discordAvatar}.${ext}?size=256`;
   }
-  let idx = 0;
-  try { idx = Number((BigInt(user.discordId) >> 22n) % 6n); } catch {}
-  return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+  return `${origin}${DEFAULT_AVATAR}`;
 }
+/** Shown when someone has no profile picture, or theirs can't be loaded. */
+export const DEFAULT_AVATAR = '/img/default-avatar.png';
 
 /** The account as the dashboard sees it (never includes other members' data). */
 export function accountView(acc, req) {

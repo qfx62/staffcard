@@ -30,6 +30,7 @@ test('card shows three of each with View all buttons, voucher pictures and @hand
   assert.match(html, /data-open="rolesDlg">View all 4 servers/);
   assert.match(html, /<img class="bc-vav" src="https:\/\/cdn\.discordapp\.com\/embed\/avatars\/1\.png"/);
   assert.match(html, /href="\/u\/kai"/);
+  assert.match(html, /<img class="bc-vav" src="\/img\/default-avatar\.png"/, 'no picture: the default one');
   assert.match(html, /@mo_/);
   assert.ok(!html.includes('<script>') && !html.includes('Alpha <b>'), 'user text is escaped');
   assert.ok(!html.includes('undefined'));

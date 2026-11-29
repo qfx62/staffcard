@@ -32,7 +32,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
-<script type="module" src="/js/profile.mjs?v=11"></script>
+<script type="module" src="/js/profile.mjs?v=12"></script>
 </body>
 </html>`, {
     status,
