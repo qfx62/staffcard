@@ -306,27 +306,18 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
   const url = profile.url || `staffcard/u/${profile.handle || 'handle'}`;
   const stars = (n) => `<span class="pc-stars" aria-label="${n} of 5 stars">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
 
-  // Public cards show the first few items; the rest sit behind "Show all" so the card fits the screen.
-  const ROLE_LIMIT = interactive ? 3 : Infinity, VOUCH_LIMIT = interactive ? 2 : 4;
-  const more = (n, what) => (interactive && n > 0 ? `<button type="button" class="bc-more" data-more>Show ${n} more ${what}</button>` : '');
-  const roles = c.roles.length ? `<ul class="bc-list">${c.roles.map((r, i) => {
-    const st = VERIFY_STATES[states[r.id]] || VERIFY_STATES.none;
-    const when = [fmtMonth(r.start), r.end ? fmtMonth(r.end) : (r.start ? 'Present' : '')].filter(Boolean).join(' – ');
-    return `<li class="bc-item${i >= ROLE_LIMIT ? ' bc-extra' : ''}">
-      <span class="bc-item-ico">${icon('role')}</span>
-      <div class="bc-item-main">
-        <b>${esc(r.role)}</b><span>${esc(r.server)}${r.members ? ` · ${fmtMembers(r.members)} members` : ''}</span><small>${esc(when)}</small>
-        ${r.summary ? `<p>${esc(r.summary)}</p>` : ''}
-      </div>
-      <em class="bc-state ${st.cls}">${states[r.id] === 'verified' ? icon('check', 'bc-tick') : ''}${st.label}</em>
-    </li>`;
-  }).join('')}</ul>${more(c.roles.length - ROLE_LIMIT, c.roles.length - ROLE_LIMIT === 1 ? 'role' : 'roles')}` : `<p class="bc-empty">No roles yet. Roles you add appear here and show <b>Verified</b> once StaffCard confirms them with the server.</p>`;
+  // Public cards show the first few items; "View all" opens a pop-up with every role / vouch (see renderDetails).
+  const ROLE_LIMIT = interactive ? 3 : Infinity, VOUCH_LIMIT = interactive ? 3 : 4;
+  const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const viewAll = (dlg, n, what) => (interactive && n > 0 ? `<button type="button" class="bc-all" data-open="${dlg}">View all ${n} ${what}${arrow}</button>` : '');
+  const roles = c.roles.length
+    ? `<ul class="bc-list bc-timeline">${c.roles.slice(0, ROLE_LIMIT).map((r) => roleItem(r, states[r.id])).join('')}</ul>${viewAll('rolesDlg', c.roles.length, c.roles.length === 1 ? 'server' : 'servers')}`
+    : `<p class="bc-empty">No roles yet. Roles you add appear here and show <b>Verified</b> once StaffCard confirms them with the server.</p>`;
 
-  const shownVouches = [...approved, ...allVouches.filter((v) => v.imported)].slice(0, interactive ? 12 : 4);
-  const vouchList = shownVouches.length ? `<ul class="bc-list">${shownVouches.map((v, i) => `<li class="bc-item${i >= VOUCH_LIMIT ? ' bc-extra' : ''}">
-      <span class="bc-item-ico">${icon('vouch')}</span>
-      <div class="bc-item-main"><p class="bc-quote">${esc(v.text)}</p><span>${esc(v.author)} ${stars(Math.max(0, Math.min(5, Math.round(+v.rating))))}${v.imported ? ' <em class="bc-tag" title="Imported from RYCP. Not counted in the rating.">Imported</em>' : ''}</span></div>
-    </li>`).join('')}</ul>${more(shownVouches.length - VOUCH_LIMIT, shownVouches.length - VOUCH_LIMIT === 1 ? 'vouch' : 'vouches')}` : `<p class="bc-empty">No approved vouches yet. People you've worked with can vouch for you, and each vouch is reviewed before it counts.</p>`;
+  const ordered = [...approved, ...allVouches.filter((v) => v.imported)];
+  const vouchList = ordered.length
+    ? `<ul class="bc-list bc-vouches">${ordered.slice(0, VOUCH_LIMIT).map((v) => vouchItem(v, { interactive })).join('')}</ul>${viewAll('vouchesDlg', ordered.length, ordered.length === 1 ? 'vouch' : 'vouches')}`
+    : `<p class="bc-empty">No approved vouches yet. People you've worked with can vouch for you, and each vouch is reviewed before it counts.</p>`;
 
   const links = c.links.length ? `<footer class="bc-links">${c.links.map((l) => {
     const d = isDiscord(l.url);
@@ -366,7 +357,7 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
         ${roles}
       </section>
       <section class="bc-sec">
-        <h2>${icon('vouch')}Approved vouches<span>${approved.length}</span></h2>
+        <h2>${icon('vouch')}Vouches<span>${rating ? `<b class="bc-h-rate">${rating.toFixed(1)}</b>${stars(Math.round(rating))}` : `${approved.length}`}</span></h2>
         ${vouchList}
       </section>
     </div>
@@ -374,6 +365,154 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
     <div class="bc-foot"><span>${esc(url.replace(/^https?:\/\//, ''))}</span><span>Roles and vouches checked by StaffCard</span></div>
     <span class="bc-edge" aria-hidden="true"></span><span class="bc-glare" aria-hidden="true"></span>
   </article>`;
+}
+
+/* ---------------- card list items + "View all" pop-ups ---------------- */
+const clampStars = (n) => Math.max(0, Math.min(5, Math.round(+n || 0)));
+const starRow = (n) => `<span class="pc-stars" aria-label="${n} of 5 stars">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
+
+/** Months between a role's start and its end (or today), counting both months. */
+export function roleMonths(start, end, now = new Date()) {
+  if (!isRoleDate(start)) return 0;
+  const to = isRoleDate(end) ? end : now.toISOString().slice(0, 10);
+  return Math.max(0, (+to.slice(0, 4) - +start.slice(0, 4)) * 12 + (+to.slice(5, 7) - +start.slice(5, 7)) + 1);
+}
+export function fmtDuration(m, { short = false } = {}) {
+  if (!m) return '';
+  const y = Math.floor(m / 12), mo = m % 12;
+  if (short && y) return `${y}${mo >= 6 ? '.5' : ''} yr${y > 1 || mo >= 6 ? 's' : ''}`;
+  return [y ? `${y} yr${y > 1 ? 's' : ''}` : '', mo ? `${mo} mo${mo > 1 ? 's' : ''}` : ''].filter(Boolean).join(' ');
+}
+const monogram = (name) => `<span class="bc-mono" style="--h:${hue(name)}" aria-hidden="true">${esc(initials(name))}</span>`;
+
+function roleItem(r, state, { full = false } = {}) {
+  const st = VERIFY_STATES[state] || VERIFY_STATES.none;
+  const current = !r.end && !!r.start;
+  const when = [fmtMonth(r.start), r.end ? fmtMonth(r.end) : (r.start ? 'Present' : '')].filter(Boolean).join(' – ');
+  const dur = fmtDuration(roleMonths(r.start, r.end));
+  return `<li class="bc-item bc-role-item${state === 'verified' ? ' is-verified' : ''}${current ? ' is-current' : ''}" data-state="${esc(state || 'none')}" data-current="${current ? 1 : 0}">
+      ${monogram(r.server)}
+      <div class="bc-item-main">
+        <b>${esc(r.role)}</b><span>${esc(r.server)}${r.members ? ` · ${fmtMembers(r.members)} members` : ''}</span>
+        <small>${esc(when)}${dur ? `<i class="bc-dur">${dur}</i>` : ''}</small>
+        ${r.summary ? `<p${full ? '' : ' class="bc-clip"'}>${esc(r.summary)}</p>` : ''}
+      </div>
+      <em class="bc-state ${st.cls}">${state === 'verified' ? icon('check', 'bc-tick') : ''}${st.label}</em>
+    </li>`;
+}
+
+/** The voucher's picture, or their initial when we don't have one. */
+const voucherAvatar = (v) => (v.avatar
+  ? `<img class="bc-vav" src="${esc(v.avatar)}" alt="" width="40" height="40" loading="lazy" referrerpolicy="no-referrer">`
+  : `<span class="bc-vav bc-vav-i" style="--h:${hue(v.author || '?')}" aria-hidden="true">${esc(initials(v.author || '?').slice(0, 1))}</span>`);
+
+function vouchItem(v, { interactive = true, full = false } = {}) {
+  const n = clampStars(v.rating);
+  const who = v.authorHandle && interactive
+    ? `<a class="bc-vname" href="/u/${esc(v.authorHandle)}">${esc(v.author || 'Discord user')}</a>`
+    : `<b class="bc-vname">${esc(v.author || 'Discord user')}</b>`;
+  const sub = v.authorHandle ? `@${v.authorHandle}` : (v.username ? `@${v.username}` : '');
+  const date = typeof v.date === 'string' && isRoleDate(v.date.slice(0, 7)) ? fmtMonth(v.date.slice(0, 7)) : '';
+  return `<li class="bc-vouch${v.imported ? ' is-imported' : ''}" data-rating="${n}" data-imported="${v.imported ? 1 : 0}" data-date="${esc(v.date || '')}">
+      <div class="bc-vhead">${voucherAvatar(v)}
+        <div class="bc-vwho">${who}<small>${esc(sub)}${sub && date ? ' · ' : ''}${esc(date)}</small></div>
+        <span class="bc-vrate">${starRow(n)}</span>
+      </div>
+      <p class="bc-vtext${full ? '' : ' bc-clip'}">${esc(v.text)}</p>
+      ${v.imported ? '<em class="bc-tag" title="Imported from RYCP. Not counted in the rating.">Imported from RYCP</em>' : ''}
+    </li>`;
+}
+
+/**
+ * The two "View all" pop-ups on public profiles: every vouch (rating breakdown, filters, sorting)
+ * and every server (experience summary, filters). Opened by the card's [data-open] buttons.
+ */
+export function renderDetails({ profile, appearance = {}, verification = {}, vouches = {} }) {
+  const c = profile.content || emptyContent();
+  const states = verification.roles || {};
+  const all = Array.isArray(vouches.approved) ? vouches.approved : [];
+  const counted = all.filter((v) => !v.imported), imported = all.filter((v) => v.imported);
+  const ordered = [...counted, ...imported];
+  const rating = counted.length ? counted.reduce((s, v) => s + (+v.rating || 0), 0) / counted.length : 0;
+  const dist = [5, 4, 3, 2, 1].map((k) => ({ k, n: ordered.filter((v) => clampStars(v.rating) === k).length }));
+  const maxN = Math.max(1, ...dist.map((d) => d.n));
+  const close = '<button type="button" class="xd-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+  const chip = (f, label, on = false) => `<button type="button" class="xd-chip${on ? ' on' : ''}" data-filter="${f}" aria-pressed="${on}">${label}</button>`;
+
+  const vouchDlg = ordered.length ? `<dialog class="xdlg" id="vouchesDlg" aria-labelledby="xdVTitle" style="${themeStyle(cleanAppearance(appearance).theme)}">
+  <header class="xd-head"><div><p class="xd-kicker">${esc(c.displayName)}</p><h2 id="xdVTitle">All vouches</h2></div>${close}</header>
+  <div class="xd-body">
+    <section class="xd-summary">
+      <div class="xd-score"><b>${rating ? rating.toFixed(1) : '–'}</b>${starRow(Math.round(rating))}<span>${counted.length} approved${imported.length ? ` · ${imported.length} imported` : ''}</span></div>
+      <ul class="xd-bars">${dist.map((d) => `<li><span>${d.k}★</span><i><s style="width:${(d.n / maxN * 100).toFixed(1)}%"></s></i><b>${d.n}</b></li>`).join('')}</ul>
+    </section>
+    <div class="xd-tools" data-list="xdVList">
+      <div class="xd-chips">${chip('all', `All <span>${ordered.length}</span>`, true)}${chip('r5', '5★')}${chip('r4', '4★')}${chip('low', '3★ and below')}${imported.length ? chip('imported', 'Imported') : ''}</div>
+      <label class="xd-sort"><span class="sr">Sort vouches</span><select data-sort><option value="new">Newest first</option><option value="high">Highest rated</option><option value="low">Lowest rated</option></select></label>
+    </div>
+    <ul class="xd-grid" id="xdVList">${ordered.map((v) => vouchItem(v, { full: true })).join('')}</ul>
+    <p class="xd-none" hidden>No vouches match this filter.</p>
+  </div>
+</dialog>` : '';
+
+  const months = c.roles.reduce((s, r) => s + roleMonths(r.start, r.end), 0);
+  const verified = c.roles.filter((r) => states[r.id] === 'verified').length;
+  const current = c.roles.filter((r) => r.start && !r.end).length;
+  const rolesDlg = c.roles.length ? `<dialog class="xdlg" id="rolesDlg" aria-labelledby="xdRTitle" style="${themeStyle(cleanAppearance(appearance).theme)}">
+  <header class="xd-head"><div><p class="xd-kicker">${esc(c.displayName)}</p><h2 id="xdRTitle">Staff history</h2></div>${close}</header>
+  <div class="xd-body">
+    <ul class="xd-stats">
+      <li><b>${c.roles.length}</b>${c.roles.length === 1 ? 'server' : 'servers'}</li>
+      <li class="ok"><b>${verified}</b>verified</li>
+      <li><b>${current}</b>current</li>
+      <li><b>${months ? fmtDuration(months, { short: true }) : '–'}</b>total experience</li>
+    </ul>
+    <div class="xd-tools" data-list="xdRList"><div class="xd-chips">${chip('all', `All <span>${c.roles.length}</span>`, true)}${verified ? chip('verified', 'Verified') : ''}${current ? chip('current', 'Current') : ''}</div></div>
+    <ul class="bc-list bc-timeline xd-roles" id="xdRList">${c.roles.map((r) => roleItem(r, states[r.id], { full: true })).join('')}</ul>
+    <p class="xd-none" hidden>No roles match this filter.</p>
+  </div>
+</dialog>` : '';
+  return vouchDlg + rolesDlg;
+}
+
+/** Opens / closes the pop-ups and runs their filters and sorting. */
+export function wireDetails(root = document) {
+  root.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-open]');
+    if (open) {
+      const d = document.getElementById(open.dataset.open);
+      if (d) { d.showModal(); d.querySelector('.xd-body').scrollTop = 0; }
+      return;
+    }
+    if (e.target.closest('[data-close]')) { e.target.closest('dialog')?.close(); return; }
+    if (e.target.matches?.('dialog.xdlg')) { e.target.close(); return; } // click on the dimmed backdrop
+    const chip = e.target.closest('.xd-chip');
+    if (!chip) return;
+    const tools = chip.closest('.xd-tools');
+    tools.querySelectorAll('.xd-chip').forEach((b) => { b.classList.toggle('on', b === chip); b.setAttribute('aria-pressed', String(b === chip)); });
+    const f = chip.dataset.filter, list = document.getElementById(tools.dataset.list);
+    let shown = 0;
+    list.querySelectorAll(':scope > li').forEach((li) => {
+      const r = +li.dataset.rating;
+      const ok = f === 'all' || (f === 'r5' && r === 5) || (f === 'r4' && r === 4) || (f === 'low' && r <= 3)
+        || (f === 'imported' && li.dataset.imported === '1') || (f === 'verified' && li.dataset.state === 'verified')
+        || (f === 'current' && li.dataset.current === '1');
+      li.hidden = !ok;
+      if (ok) shown++;
+    });
+    list.nextElementSibling.hidden = shown > 0;
+  });
+  root.addEventListener('change', (e) => {
+    const sel = e.target.closest?.('[data-sort]');
+    if (!sel) return;
+    const list = document.getElementById(sel.closest('.xd-tools').dataset.list);
+    const by = {
+      new: (a, b) => (b.dataset.imported - a.dataset.imported) * -1 || (b.dataset.date || '').localeCompare(a.dataset.date || ''),
+      high: (a, b) => b.dataset.rating - a.dataset.rating,
+      low: (a, b) => a.dataset.rating - b.dataset.rating,
+    }[sel.value];
+    [...list.children].sort(by).forEach((li) => list.append(li));
+  });
 }
 
 /** Wraps the badge with the theme's soft glow behind it. Used by the public page, editor and onboarding. */

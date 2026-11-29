@@ -59,9 +59,11 @@ class StaffCardApi:
         return await self._call("GET", "spotlight")
 
     # ── vouches + review ──
-    async def vouch(self, *, target_id: int, author_id: int, author_name: str, rating: int, text: str) -> dict:
+    async def vouch(self, *, target_id: int, author_id: int, author_name: str, rating: int, text: str,
+                    author_username: str = "", author_avatar: str = "") -> dict:
         return await self._call("POST", "vouch", body={"target_discord_id": str(target_id), "author_discord_id": str(author_id),
-                                                       "author_name": author_name, "rating": rating, "text": text})
+                                                       "author_name": author_name, "author_username": author_username,
+                                                       "author_avatar": author_avatar, "rating": rating, "text": text})
 
     async def queue(self) -> list[dict]:
         return (await self._call("GET", "queue"))["items"]

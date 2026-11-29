@@ -25,6 +25,7 @@ class StaffCardBot(commands.Bot):
                          activity=discord.CustomActivity(name="Your staff history, proven"))
 
     async def setup_hook(self) -> None:
+        from staffcard.browse import BrowseButton, PageButton
         from staffcard.cogs.claim import FindCardButton
         from staffcard.cogs.hiring import ApplyButton, CloseJobButton
         from staffcard.cogs.review import ReviewButton
@@ -35,7 +36,7 @@ class StaffCardBot(commands.Bot):
         for name in EXTENSIONS:
             await self.load_extension(f"staffcard.cogs.{name}")
         # Buttons on old messages keep working after a restart.
-        self.add_dynamic_items(VouchButton, PanelPicker, ReviewButton, FindCardButton, ApplyButton, CloseJobButton)
+        self.add_dynamic_items(VouchButton, PanelPicker, ReviewButton, FindCardButton, ApplyButton, CloseJobButton, BrowseButton, PageButton)
         self.tree.on_error = self.on_app_command_error  # type: ignore[assignment]
         if config.sync_commands:
             synced = await self.tree.sync()

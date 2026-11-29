@@ -1,7 +1,8 @@
 """StaffCard cards as Components v2 messages. Same hierarchy as the website:
-identity + availability first, then a stats row, staff history, approved vouches, links."""
+identity + availability first, then a stats row, staff history, vouches (with the voucher's picture), links."""
 from __future__ import annotations
 
+import datetime as dt
 from typing import Any
 
 from .config import config
@@ -16,9 +17,50 @@ STATE = {"verified": ("✅", "Verified"), "in_review": ("🕓", "In review"), "r
 def fmt_date(value: str | None) -> str:
     v = str(value or "")
     if len(v) >= 7 and v[4] == "-" and v[5:7].isdigit() and 1 <= int(v[5:7]) <= 12:
-        day = f"{int(v[8:10])} " if len(v) >= 10 else ""
+        day = f"{int(v[8:10])} " if len(v) >= 10 and v[8:10].isdigit() else ""
         return f"{day}{MONTHS[int(v[5:7]) - 1]} {v[:4]}"
     return ""
+
+
+def fmt_month(value: str | None) -> str:
+    """Month + year only (vouch dates)."""
+    return fmt_date(str(value or "")[:7])
+
+
+def role_months(start: str | None, end: str | None, today: dt.date | None = None) -> int:
+    s = str(start or "")
+    if not fmt_date(s):
+        return 0
+    e = str(end or "") if fmt_date(end) else (today or dt.date.today()).isoformat()
+    return max(0, (int(e[:4]) - int(s[:4])) * 12 + (int(e[5:7]) - int(s[5:7])) + 1)
+
+
+def fmt_duration(months: int, *, short: bool = False) -> str:
+    if not months:
+        return ""
+    y, m = divmod(months, 12)
+    if short and y:
+        return f"{y}{'.5' if m >= 6 else ''} yr{'s' if y > 1 or m >= 6 else ''}"
+    parts = [f"{y} yr{'s' if y > 1 else ''}" if y else "", f"{m} mo{'s' if m > 1 else ''}" if m else ""]
+    return " ".join(p for p in parts if p)
+
+
+def fmt_members(n: Any) -> str:
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return ""
+    if n >= 1000:
+        return (f"{n / 1000:.0f}" if n >= 10000 else f"{n / 1000:.1f}".rstrip("0").rstrip(".")) + "k"
+    return str(n)
+
+
+def voucher_avatar(v: dict[str, Any]) -> str:
+    """The voucher's picture, or one of Discord's default avatars picked from their name."""
+    if v.get("avatar"):
+        return v["avatar"]
+    seed = sum(ord(c) for c in str(v.get("author") or "?"))
+    return f"https://cdn.discordapp.com/embed/avatars/{seed % 6}.png"
 
 
 def plural(n: int, one: str, many: str | None = None) -> str:
@@ -43,8 +85,38 @@ def identity(card: dict[str, Any]) -> str:
             f"{dot} {card['availability']['label']}")
 
 
+def role_line(r: dict[str, Any], *, with_summary: bool = False) -> str:
+    icon, label = STATE.get(r["state"], STATE["none"])
+    when = " – ".join(x for x in (fmt_date(r["start"]), fmt_date(r["end"]) if r["end"] else ("Present" if r["start"] else "")) if x)
+    dur = fmt_duration(role_months(r["start"], r["end"]))
+    members = fmt_members(r.get("members"))
+    head = f"{icon} **{safe(r['role'], 40)}** · {safe(r['server'], 40)}" + (f" · {members} members" if members else "")
+    meta = " · ".join(x for x in (label, when, f"`{dur}`" if dur else "") if x)
+    text = f"{head}\n-# {meta}"
+    if with_summary and r.get("summary"):
+        text += f"\n-# {safe(r['summary'], 160)}"
+    return text
+
+
+def vouch_block(v: dict[str, Any], *, limit: int = 220) -> str:
+    who = f"**{safe(v['author'], 40)}**"
+    handle = v.get("authorHandle") or v.get("username")
+    if v.get("authorHandle"):
+        who = f"[{safe(v['author'], 40)}]({config.site}/u/{v['authorHandle']})"
+        who = f"**{who}**"
+    sub = " · ".join(x for x in (f"@{safe(handle, 32)}" if handle else "", fmt_month(v.get("date")), "Imported" if v.get("imported") else "") if x)
+    return f"{who}   {stars(v['rating'])}\n{quote(v.get('text') or '', limit)}" + (f"\n-# {sub}" if sub else "")
+
+
+def experience(card: dict[str, Any]) -> str:
+    months = sum(role_months(r["start"], r["end"]) for r in card["roles"])
+    return fmt_duration(months, short=True)
+
+
 def card_view(card: dict[str, Any], *, vouch_button: bool = True, compact: bool = False, timeout: float | None = None) -> Card:
     """The full card (for /card) or a recruiter summary (compact=True, for /check)."""
+    from .browse import BrowseButton  # avoid an import cycle
+
     view = Card(color=hex_color(card["theme"]["via"]), timeout=timeout)
     view.section(identity(card), thumbnail=card["avatarUrl"])
     view.text(stats_line(card))
@@ -55,25 +127,27 @@ def card_view(card: dict[str, Any], *, vouch_button: bool = True, compact: bool 
     view.divider()
 
     roles = card["roles"]
-    shown = roles[: (6 if compact else 4)]
-    lines = []
-    for r in shown:
-        icon, label = STATE.get(r["state"], STATE["none"])
-        when = " – ".join(x for x in (fmt_date(r["start"]), fmt_date(r["end"]) if r["end"] else ("Present" if r["start"] else "")) if x)
-        dates = " · " + when if when else ""
-        lines.append(f"{icon} **{safe(r['role'], 40)}** · {safe(r['server'], 40)}\n-# {label}{dates}")
-    more = f"\n-# +{len(roles) - len(shown)} more on their card" if len(roles) > len(shown) else ""
-    view.text("### Staff history\n" + ("\n".join(lines) + more if lines else "-# No roles added yet."))
+    shown = roles[: (5 if compact else 3)]
+    exp = experience(card)
+    summary = f"-# {sum(1 for r in roles if r['state'] == 'verified')} of {len(roles)} verified" + (f" · {exp} of experience" if exp else "")
+    body = "\n".join(role_line(r) for r in shown) if shown else "-# No roles added yet."
+    more = f"\n-# +{len(roles) - len(shown)} more" if len(roles) > len(shown) else ""
+    view.text(f"### 💼  Staff history\n{summary if roles else ''}\n{body}{more}".replace("\n\n", "\n"))
 
-    if not compact:
-        recent = [v for v in card["vouches"]["recent"] if v.get("text")][:2]
-        if recent:
-            view.divider(visible=False)
-            body = "\n".join(f"{quote(v['text'], 220)}\n-# — {safe(v['author'], 40)} · {stars(v['rating'])}" + (" · Imported" if v.get("imported") else "") for v in recent)
-            view.text("### Approved vouches\n" + body)
+    vouches = card["vouches"]
+    recent = [v for v in vouches.get("recent", []) if v.get("text")][: (1 if compact else 2)]
+    if recent:
+        view.divider()
+        rating = f"**{vouches['rating']:.1f}** {stars(vouches['rating'])} · " if vouches.get("rating") else ""
+        view.text(f"### 💬  Vouches\n-# {rating}{plural(vouches['count'], 'approved vouch', 'approved vouches')}")
+        for v in recent:
+            view.section(vouch_block(v), thumbnail=voucher_avatar(v))
 
     view.divider()
     view.row(link_button("Open card", card["url"], "🪪"), VouchButton(int(card["discordId"])) if vouch_button else None)
+    total_vouches = vouches["count"] + vouches.get("imported", 0)
+    view.row(BrowseButton("v", int(card["discordId"]), total_vouches) if total_vouches else None,
+             BrowseButton("r", int(card["discordId"]), len(roles)) if roles else None)
     return view
 
 

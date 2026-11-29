@@ -4,6 +4,7 @@
 // The Discord bot submits through submitVouch() too (see bot-api.mjs), so both follow the same rules.
 import { VOUCH, cleanVouch, handleKey, handleProblem } from '../public/js/shared.mjs';
 import { emit } from './events.mjs';
+import { cleanAvatarUrl } from './vouch-authors.mjs';
 import { fail, json, loadAccount, ownerOfHandle, randomToken, sameOrigin, sessionUser, store } from './server.mjs';
 
 async function readJson(req) {
@@ -28,7 +29,7 @@ export async function findTarget({ handle, discordId }) {
  * Shared rules for every vouch (website and Discord): no self-vouching, one per author per card
  * (atomic), a daily limit, length and rating checks. Returns { ok, status, error?, message? }.
  */
-export async function submitVouch({ target, authorId, authorName, rating, text, source = 'web' }) {
+export async function submitVouch({ target, authorId, authorName, authorUsername, authorAvatar, rating, text, source = 'web' }) {
   if (!target) return { ok: false, status: 404, error: 'That card was not found or is not published.' };
   if (target.id === authorId) return { ok: false, status: 403, error: "You can't vouch for yourself." };
   const { vouch, error } = cleanVouch({ rating, text });
@@ -49,6 +50,8 @@ export async function submitVouch({ target, authorId, authorName, rating, text, 
     kind: 'vouch', id, targetId: target.id, targetHandle: target.h, targetName: target.acc.content.displayName,
     authorId, authorName: String(author?.content.displayName || authorName || 'Discord user').slice(0, 64),
     authorHandle: author?.user.status === 'published' ? author.user.handle : null,
+    authorUsername: String(author?.user.discordUsername || authorUsername || '').slice(0, 40) || null,
+    authorAvatar: cleanAvatarUrl(authorAvatar),
     rating: vouch.rating, text: vouch.text, createdAt: new Date().toISOString(), source,
   };
   await s.setJSON(`queue/vouch/${id}`, item);

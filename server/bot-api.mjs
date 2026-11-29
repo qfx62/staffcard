@@ -16,6 +16,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { AVAILABILITY, THEMES, cleanAppearance, mainRole } from '../public/js/shared.mjs';
 import { decide, isStaff } from './review.mjs';
 import { SECURITY_HEADERS, avatarUrl, env, fail, json, loadAccount, randomToken, siteConfig, store, urlFor } from './server.mjs';
+import { withAuthors } from './vouch-authors.mjs';
 import { findTarget, submitVouch } from './vouch.mjs';
 
 const isId = (v) => /^\d{5,25}$/.test(String(v || ''));
@@ -31,10 +32,15 @@ function authorized(req) {
 }
 
 /** Everything a bot needs to draw a card, without private data (no drafts' content, no notes). */
-export function cardSummary(acc, req) {
+const vouchOut = (v) => ({ author: v.author, authorHandle: v.authorHandle || null, username: v.username || null, avatar: v.avatar || null,
+  rating: v.rating, text: v.text, imported: !!v.imported, date: v.date });
+
+/** `withVouchAuthors`: the approved list after withAuthors() (adds names + avatars and the full list). */
+export function cardSummary(acc, req, withVouchAuthors = null) {
   const { origin } = siteConfig(req);
   const c = acc.content, states = acc.verification?.roles || {};
   const all = Array.isArray(acc.vouches?.approved) ? acc.vouches.approved : [];
+  const ordered = (list) => [...list.filter((v) => !v.imported), ...list.filter((v) => v.imported)];
   const counted = all.filter((v) => !v.imported);
   const rating = counted.length ? Math.round((counted.reduce((s, v) => s + (+v.rating || 0), 0) / counted.length) * 10) / 10 : null;
   const theme = THEMES[cleanAppearance(acc.appearance).theme];
@@ -55,10 +61,12 @@ export function cardSummary(acc, req) {
     theme: { key: cleanAppearance(acc.appearance).theme, from: theme.from, via: theme.via, to: theme.to },
     specialties: c.specialties,
     links: c.links,
-    roles: c.roles.map((r) => ({ server: r.server, role: r.role, start: r.start, end: r.end, state: states[r.id] || 'none' })),
+    roles: c.roles.map((r) => ({ server: r.server, role: r.role, start: r.start, end: r.end, members: r.members || null,
+      summary: r.summary || '', state: states[r.id] || 'none' })),
     verifiedRoles: c.roles.filter((r) => states[r.id] === 'verified').length,
     vouches: { count: counted.length, imported: all.length - counted.length, rating,
-      recent: all.slice(0, 3).map((v) => ({ author: v.author, rating: v.rating, text: v.text, imported: !!v.imported, date: v.date })) },
+      recent: ordered(withVouchAuthors || all).slice(0, 3).map(vouchOut),
+      ...(withVouchAuthors ? { all: ordered(withVouchAuthors).map(vouchOut) } : {}) },
   };
 }
 
@@ -89,7 +97,7 @@ export default async (req, context) => {
     if (!acc) return json({ found: false });
     // Drafts are only described as "not published" (their content stays private).
     if (acc.user.status !== 'published') return json({ found: true, published: false, discordId: acc.user.discordId, handle: acc.user.handle });
-    return json(cardSummary(acc, req));
+    return json(cardSummary(acc, req, await withAuthors(acc.vouches?.approved, siteConfig(req).origin, 60)));
   }
 
   if (action === 'members' && method === 'GET') {
@@ -117,7 +125,7 @@ export default async (req, context) => {
     const b = await readJson(req);
     if (!b || !isId(b.author_discord_id)) return fail(400, 'Missing the author.');
     const target = await findTarget({ handle: b.handle, discordId: b.target_discord_id });
-    const r = await submitVouch({ target, authorId: String(b.author_discord_id), authorName: str(b.author_name, 64), rating: b.rating, text: b.text, source: 'discord' });
+    const r = await submitVouch({ target, authorId: String(b.author_discord_id), authorName: str(b.author_name, 64), authorUsername: str(b.author_username, 40), authorAvatar: b.author_avatar, rating: b.rating, text: b.text, source: 'discord' });
     return r.ok ? json({ ok: true, message: r.message, handle: target.h }) : fail(r.status, r.error);
   }
 

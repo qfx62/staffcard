@@ -14,14 +14,17 @@ os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
 from staffcard.cogs import feed, hiring, review, spotlight  # noqa: E402
 from staffcard.cogs.claim import claim_view  # noqa: E402
 from staffcard.cogs.vouch_panel import panel_view  # noqa: E402
-from staffcard.render import card_view, fmt_date, missing_view  # noqa: E402
+from staffcard.browse import browse_view  # noqa: E402
+from staffcard.render import card_view, fmt_date, fmt_duration, missing_view, role_months  # noqa: E402
 
 CARD = {
     "found": True, "published": True, "discordId": "123456789012345678", "handle": "nova", "displayName": "Nova @everyone",
     "mainRole": "Head Moderator", "availability": {"key": "open", "label": "Open to work"}, "avatarUrl": "https://example.com/a.png",
     "url": "https://staffcard.pages.dev/u/nova", "theme": {"via": "#7c4dff"}, "verifiedRoles": 2, "bio": "Moderating since 2019.\n\nI like *tidy* servers.",
-    "specialties": ["Moderation", "Events", "Bots"], "vouches": {"count": 9, "rating": 4.8, "recent": [
-        {"author": "Kai", "rating": 5, "text": "Great to work with.", "imported": True}, {"author": "Mo", "rating": 4, "text": "Solid."}]},
+    "specialties": ["Moderation", "Events", "Bots"], "vouches": {"count": 9, "imported": 3, "rating": 4.8, "recent": [
+        {"author": "Kai", "rating": 5, "text": "Great to work with.", "imported": True, "avatar": "https://cdn.discordapp.com/embed/avatars/1.png", "username": "kai"},
+        {"author": "Mo", "rating": 4, "text": "Solid.", "authorHandle": "mo", "date": "2026-03-01T00:00:00Z"}],
+        "all": [{"author": f"Person {i}", "rating": 1 + i % 5, "text": "x" * 400, "date": "2025-01-02", "avatar": None} for i in range(12)]},
     "roles": [{"role": f"Mod {i}", "server": f"Server {i}", "state": s, "start": "2023-04", "end": "" if i == 0 else "2024-01-15"}
               for i, s in enumerate(["verified", "in_review", "none", "rejected", "verified", "verified", "none"])],
 }
@@ -81,6 +84,11 @@ async def run() -> None:
     entry = {"week": 3, "card": CARD}
     check(spotlight.spotlight_view({"mostVouched": [entry] * 3, "newlyVerified": [{"role": "Mod", "server": "S", "card": CARD}] * 3}))
     assert spotlight.spotlight_view({"mostVouched": [], "newlyVerified": []}) is None
+    for kind in ("v", "r"):
+        for page in (0, 1, 2, 9):
+            check(browse_view(CARD, kind, page))
+    check(browse_view({**CARD, "vouches": {"count": 0, "rating": None, "recent": [], "all": []}, "roles": []}, "v", 0))
+    assert role_months("2023-04", "2024-03") == 12 and fmt_duration(12) == "1 yr" and fmt_duration(18, short=True) == "1.5 yrs"
     assert fmt_date("2023-04") == "Apr 2023" and fmt_date("2024-01-15") == "15 Jan 2024" and fmt_date("x") == ""
 
 

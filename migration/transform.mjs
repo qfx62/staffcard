@@ -176,7 +176,7 @@ export function transform(exp, existing = { users: new Set(), handles: new Set()
     const rating = Math.max(1, Math.min(5, Math.round(+r.stars || 5)));
     if (!text || String(r.reviewer_id) === target) { report.vouchesSkipped++; continue; }
     if (isApproved(r.status)) {
-      push(target, { id: `rycp-r${r.id}`, author: r.reviewer_name || nameOf(r.reviewer_id), authorHandle: handleOf(r.reviewer_id), rating, text, date: iso(r.reviewed_at || r.created_at) });
+      push(target, { id: `rycp-r${r.id}`, author: r.reviewer_name || nameOf(r.reviewer_id), authorId: String(r.reviewer_id), authorHandle: handleOf(r.reviewer_id), rating, text, date: iso(r.reviewed_at || r.created_at) });
       records.push({ key: `vouchedby/${target}:${r.reviewer_id}`, value: { at: iso(r.created_at), from: 'rycp' }, onlyIfNew: true });
       report.vouchesApproved++;
     } else if (isPending(r.status)) {
@@ -192,7 +192,7 @@ export function transform(exp, existing = { users: new Set(), handles: new Set()
     seen('vouches.status', v.status);
     const target = String(v.recipient_id);
     if (!people.has(target) || !isApproved(v.status) || !String(v.message || '').trim()) { report.vouchesSkipped++; continue; }
-    push(target, { id: `rycp-v${v.id}`, author: nameOf(v.reviewer_id), authorHandle: handleOf(v.reviewer_id),
+    push(target, { id: `rycp-v${v.id}`, author: nameOf(v.reviewer_id), authorId: String(v.reviewer_id), authorHandle: handleOf(v.reviewer_id),
       rating: Math.max(1, Math.min(5, Math.round(+v.stars || 5))), text: String(v.message).trim().slice(0, 500), date: iso(v.created_at), imported: true });
     report.vouchesImported++;
   }

@@ -1,7 +1,7 @@
 // Verification and review queue. StaffCard's own records: members can never write these directly.
 //
 //   verification/{id}           { roles: {roleId: 'in_review'|'verified'|'rejected'}, sigs: {roleId: sig}, notes: {roleId: text} }
-//   vouches/{id}                { approved: [{ id, author, authorHandle, rating, text, date }] }
+//   vouches/{id}                { approved: [{ id, author, authorId, authorHandle, authorUsername, authorAvatar, rating, text, date }] }
 //   queue/role/{ownerId}:{roleId}   role waiting for staff
 //   queue/vouch/{vouchId}           vouch waiting for staff
 //   vouchedby/{targetId}:{authorId} one vouch per author per card
@@ -76,7 +76,8 @@ export async function decide(key, decision, note, staffId) {
     if (approve) {
       const rec = (await s.get(`vouches/${item.targetId}`, { type: 'json' })) || { approved: [] };
       rec.approved = (rec.approved || []).filter((x) => x.id !== item.id);
-      rec.approved.unshift({ id: item.id, author: item.authorName, authorHandle: item.authorHandle || null, rating: item.rating, text: item.text, date: item.createdAt });
+      rec.approved.unshift({ id: item.id, author: item.authorName, authorId: item.authorId || null, authorHandle: item.authorHandle || null,
+        authorUsername: item.authorUsername || null, authorAvatar: item.authorAvatar || null, rating: item.rating, text: item.text, date: item.createdAt });
       await s.setJSON(`vouches/${item.targetId}`, rec);
     }
     await emit(approve ? 'vouch_approved' : 'vouch_rejected', { targetId: item.targetId, targetHandle: item.targetHandle, targetName: item.targetName,

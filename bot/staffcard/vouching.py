@@ -32,6 +32,7 @@ class VouchModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
         await api.vouch(target_id=self.target_id, author_id=interaction.user.id, author_name=interaction.user.display_name,
+                        author_username=interaction.user.name, author_avatar=interaction.user.display_avatar.with_size(128).url,
                         rating=int(self.rating.values[0]), text=str(self.message.value))
         await interaction.followup.send(view=notice("success", "Vouch sent for review",
             f"Thanks! Your vouch for **{safe(self.target_name, 60)}** appears on their card once StaffCard's team approves it."), ephemeral=True)

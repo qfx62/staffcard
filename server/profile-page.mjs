@@ -1,7 +1,8 @@
 // Public portfolio: GET /u/:handle
 // Serves published profiles only. Drafts, unknown and reserved handles get the 404 page.
-import { AVAILABILITY, esc, handleKey, handleProblem, renderBadgeBlock } from '../public/js/shared.mjs';
+import { AVAILABILITY, esc, handleKey, handleProblem, renderBadgeBlock, renderDetails } from '../public/js/shared.mjs';
 import { SECURITY_HEADERS, avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from './server.mjs';
+import { withAuthors } from './vouch-authors.mjs';
 
 const shell = ({ title, description, canonical, image, body, status = 200, noindex = false }) =>
   new Response(`<!doctype html>
@@ -22,7 +23,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=11">
+<link rel="stylesheet" href="/css/app.css?v=12">
 </head>
 <body class="app">
 <nav class="nav">
@@ -31,7 +32,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
-<script type="module" src="/js/profile.mjs?v=10"></script>
+<script type="module" src="/js/profile.mjs?v=11"></script>
 </body>
 </html>`, {
     status,
@@ -96,17 +97,15 @@ export default async (req, context) => {
   ].join(' · ');
   const image = avatarUrl(acc.user, c, origin);
 
+  // Voucher names, handles and pictures for the card and the "All vouches" pop-up.
+  const vouches = { ...acc.vouches, approved: await withAuthors(acc.vouches?.approved, origin, 200) };
+  const card = { profile: { handle: h, avatarUrl: image, content: c, url: urlFor(h, req) }, appearance: acc.appearance, verification: acc.verification, vouches };
+
   return shell({
     title: `${c.displayName} (@${h}) · StaffCard`,
     description,
     canonical: urlFor(h, req),
     image: image.startsWith('http') ? image : `${origin}${image}`,
-    body: renderBadgeBlock({
-      interactive: true,
-      profile: { handle: h, avatarUrl: image, content: c, url: urlFor(h, req) },
-      appearance: acc.appearance,
-      verification: acc.verification,
-      vouches: acc.vouches,
-    }) + vouchSection(h, c.displayName),
+    body: renderBadgeBlock({ ...card, interactive: true }) + renderDetails(card) + vouchSection(h, c.displayName),
   });
 };
