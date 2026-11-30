@@ -1078,3 +1078,24 @@ body.dash-page{background:radial-gradient(70% 50% at 70% -10%,rgba(109,61,245,.1
 .swatch i.wavy::after{display:none}
 .swatch i.wavy svg,.cover-preset i.wavy svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .swatch i.wavy{height:66px;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+
+/* Card finish tiles: a mini card (avatar dot, two lines, divider) in each finish */
+.art.fi-frosted,.art.fi-matte,.art.fi-holo{width:112px;height:78px;margin-bottom:2px}
+.art.fi-frosted s,.art.fi-matte s,.art.fi-holo s{inset:0;border-radius:11px;border:1.5px solid rgba(206,194,255,.42);
+  --ui:rgba(222,214,255,.62);
+  background:
+    radial-gradient(circle at 17px 17px,rgba(222,214,255,.72) 0 6.5px,transparent 7px),
+    linear-gradient(var(--ui),var(--ui)) 11px 32px/38px 4px no-repeat,
+    linear-gradient(var(--ui),var(--ui)) 11px 41px/22px 4px no-repeat,
+    linear-gradient(rgba(222,214,255,.3),rgba(222,214,255,.3)) 11px 58px/calc(100% - 22px) 1.5px no-repeat,
+    var(--fill)}
+.art.fi-frosted s{--fill:radial-gradient(circle at 74% 44%,rgba(150,120,255,.6),transparent 34%),radial-gradient(circle at 52% 82%,rgba(150,120,255,.45),transparent 30%),linear-gradient(135deg,rgba(140,118,214,.62),rgba(110,90,190,.5));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22);backdrop-filter:none;animation:none}
+.art.fi-matte s{--fill:linear-gradient(180deg,#2f2647,#28203e);animation:none}
+.art.fi-holo s{--fill:linear-gradient(180deg,#2a2142,#221a38);animation:none;overflow:hidden}
+.art.fi-holo s::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(225deg,rgba(255,236,170,.95) 0%,rgba(255,206,110,.85) 9%,rgba(110,200,255,.62) 19%,rgba(120,90,255,.4) 28%,transparent 38%);
+  background-size:120% 120%;background-position:100% 0;animation:holoTile 3.2s ease-in-out infinite alternate}
+@keyframes holoTile{from{background-position:100% 0}to{background-position:70% 30%}}
+.opt:has(input:checked) .art.fi-frosted s,.opt:has(input:checked) .art.fi-matte s,.opt:has(input:checked) .art.fi-holo s{border-color:rgba(222,214,255,.6)}
+@media (prefers-reduced-motion:reduce){.art.fi-holo s::after{animation:none}}
