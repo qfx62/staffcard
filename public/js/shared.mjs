@@ -333,17 +333,15 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
           <h1 class="bc-name">${esc(c.displayName || 'Your name')}${verified ? `<span class="bc-verified" title="Has verified roles">${icon('check', 'bc-tick')}</span>` : ''}</h1>
           <p class="bc-handle">@${esc(profile.handle || 'handle')}</p>
           <p class="bc-role">${esc(mainRole(c))}</p>
+          <span class="pc-avail tone-${av.tone}"><i></i>${esc(av.label)}</span>
         </div>
         <button class="bc-share" type="button" data-share="${esc(url)}"${interactive ? '' : ' tabindex="-1"'}>${icon('share')}<span>Share profile</span></button>
       </div>
-      <div class="bc-meta">
-        <span class="pc-avail tone-${av.tone}"><i></i>${esc(av.label)}</span>
-        <ul class="bc-stats">
-          <li><b>${verified}</b> ${verified === 1 ? 'verified role' : 'verified roles'}</li>
-          <li><b>${approved.length}</b> ${approved.length === 1 ? 'approved vouch' : 'approved vouches'}</li>
-          ${rating ? `<li><b>${rating.toFixed(1)}</b> ${stars(Math.round(rating))}</li>` : ''}
-        </ul>
-      </div>
+      <ul class="bc-stats">
+        <li><b>${verified}</b><span>${verified === 1 ? 'Verified role' : 'Verified roles'}</span></li>
+        <li><b>${approved.length}</b><span>${approved.length === 1 ? 'Vouch' : 'Vouches'}</span></li>
+        <li>${rating ? `<b>${rating.toFixed(1)}</b><span>${stars(Math.round(rating))}</span>` : '<b>–</b><span>No rating yet</span>'}</li>
+      </ul>
     </header>
 
     <section class="bc-sec">

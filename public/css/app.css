@@ -665,3 +665,33 @@ a.bc-vname:hover{text-decoration:underline;text-decoration-color:color-mix(in sr
 /* review dashboard: item opened from a Discord link */
 .review-entry.linked{outline:2px solid var(--accent);outline-offset:4px;border-radius:16px;animation:linkedPulse 1.2s ease-in-out 2}
 @keyframes linkedPulse{50%{outline-color:rgba(167,139,250,.25)}}
+
+/* ---------- profile pages: the planet behind the card ---------- */
+body.has-sky{background:radial-gradient(80% 60% at 50% 110%,rgba(109,61,245,.28),transparent 70%),#05040f}
+.sky{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.4s ease}
+.sky.ready{opacity:1}
+.sky-veil{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(5,4,15,.7),rgba(5,4,15,.15) 28%,rgba(5,4,15,0) 60%),radial-gradient(60% 45% at 50% 38%,rgba(5,4,15,.35),transparent 75%)}
+.has-sky .nav,.has-sky main,.has-sky .app-foot{position:relative;z-index:1}
+.has-sky .bc{background:linear-gradient(180deg,rgba(36,24,64,.8),rgba(20,13,38,.74) 260px,rgba(16,10,30,.72));
+  border-color:rgba(196,181,253,.2);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
+.has-sky .bc-meta{background:rgba(5,3,12,.28)}
+.has-sky .badge-wrap::after{opacity:.3}
+.has-sky .vouch-cta{background:rgba(20,14,44,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.has-sky .app-foot{text-shadow:0 1px 12px rgba(5,4,15,.9)}
+
+/* ---------- card header v2: availability under the name, stats as three tiles ---------- */
+.bc-who .pc-avail{display:inline-flex;margin-top:10px;padding:4px 10px;font-size:12px}
+.bc-stats{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px;font-size:12px;color:var(--muted)}
+.bc-stats li{display:grid;justify-items:center;align-content:center;gap:4px;padding:14px 8px;border-radius:16px;text-align:center;
+  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));border:1px solid var(--rule)}
+.bc-stats li+li::before{display:none}
+.bc-stats b{font-size:clamp(22px,5.5cqi,30px);font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.bc-stats li:first-child b{color:color-mix(in srgb,var(--ok) 85%,#fff)}
+.bc-stats span{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.bc-stats .pc-stars{font-size:12px;letter-spacing:1.5px;text-transform:none}
+@container (max-width:520px){
+  .bc-stats{gap:6px}
+  .bc-stats li{padding:10px 4px;border-left:1px solid var(--rule)!important}
+  .bc-stats span{font-size:10px;letter-spacing:.02em}
+}

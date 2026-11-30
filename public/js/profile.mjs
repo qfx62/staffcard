@@ -1,7 +1,15 @@
 // Public profile page: Share button + "Leave a vouch".
-import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=13';
+import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=14';
 import { play } from './sfx.mjs?v=1';
 wireAvatarFallback();
+
+// The planet behind the card (skipped on very small or data-saving connections; the CSS background stays).
+const sky = document.querySelector('canvas.sky');
+if (sky && !navigator.connection?.saveData) {
+  import('./planet.mjs?v=1')
+    .then(({ mountPlanet }) => { if (!mountPlanet(sky, sky.dataset)) sky.remove(); })
+    .catch(() => sky.remove());
+}
 wireShare();
 wireDetails();
 const refit = fitCard();
