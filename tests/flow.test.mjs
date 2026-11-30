@@ -297,3 +297,60 @@ test('sitemap lists published cards only, pages carry anti-framing headers', asy
   assert.equal(res.headers.get('x-frame-options'), 'DENY');
   assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 });
+
+test('likes: sign-in needed, one per person, not on your own card, can be taken back', async () => {
+  const like = (await import('../server/like.mjs')).default;
+  const L = '9100000000000000001', M = '9100000000000000002';
+  seedUser(L, 'liker'); seedUser(M, 'liker2');
+  const get = async (id) => (await like(req('/api/like?handle=tara', { id }))).json();
+  const post = (id, body) => like(req('/api/like', { method: 'POST', id, body: { handle: 'tara', ...body } }));
+  const start = (await get()).count;
+  assert.equal((await get()).signedIn, false);
+  assert.equal((await post(null, {})).status, 401, 'signed out');
+  assert.equal((await post(L, {})).status, 200);
+  assert.equal((await post(L, {})).status, 200, 'liking again is fine');
+  assert.equal((await get(L)).count, start + 1, 'still counted once');
+  assert.equal((await get(L)).liked, true);
+  await post(M, {});
+  assert.equal((await get()).count, start + 2);
+  const owner = JSON.parse(mem.get('handles/tara').data).discordId;
+  assert.equal((await post(owner, {})).status, 403, 'no liking your own card');
+  assert.equal((await get(owner)).self, true);
+  assert.equal((await (await post(M, { like: false })).json()).count, start + 1, 'unlike');
+  const html = await (await page(req('/u/tara'), { params: { handle: 'tara' } })).text();
+  assert.match(html, new RegExp(`id="likeCount">${start + 1}<`), 'count on the public page');
+  const cross = await like(new Request(ORIGIN + '/api/like', { method: 'POST', headers: { cookie: cookieFor(L), origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{"handle":"tara"}' }));
+  assert.equal(cross.status, 403, 'cross-site blocked');
+});
+
+test('delete account: needs confirmation, removes the card and what it wrote elsewhere', async () => {
+  const like = (await import('../server/like.mjs')).default;
+  const vouch = (await import('../server/vouch.mjs')).default;
+  const { deleteAccount } = await import('../server/delete-account.mjs');
+  const D = '9200000000000000001';
+  seedUser(D, 'leaver');
+  await account(req('/api/handle', { method: 'POST', id: D, body: { handle: 'leaver' } }));
+  await account(req('/api/profile', { method: 'PUT', id: D, body: { content: { displayName: 'Leaver', roles: [] } } }));
+  await account(req('/api/profile', { method: 'POST', id: D, body: { action: 'publish' } }));
+  // D likes Tara and leaves her a vouch; someone likes D.
+  await like(req('/api/like', { method: 'POST', id: D, body: { handle: 'tara' } }));
+  await like(req('/api/like', { method: 'POST', id: '9100000000000000001', body: { handle: 'leaver' } }));
+  const tara = JSON.parse(mem.get('handles/tara').data).discordId;
+  const tv = JSON.parse(mem.get(`vouches/${tara}`).data);
+  mem.set(`vouches/${tara}`, { data: JSON.stringify({ ...tv, approved: [...tv.approved, { id: 'vx', authorId: D, rating: 5, text: 'Great to work with' }] }) });
+  await vouch(req('/api/vouch', { method: 'POST', id: D, body: { handle: 'tara', rating: 4, text: 'Another vouch that waits in the queue' } }));
+  const taraLikes = (await (await like(req('/api/like?handle=tara'))).json()).count;
+
+  assert.equal((await account(req('/api/me', { method: 'DELETE', id: D, body: {} }))).status, 400, 'needs confirm');
+  const res = await account(req('/api/me', { method: 'DELETE', id: D, body: { confirm: 'delete' } }));
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('set-cookie'), /sc_session=;/, 'signed out');
+
+  for (const k of [`users/${D}`, `content/${D}`, `appearance/${D}`, 'handles/leaver', `likesby/${D}:${tara}`, `likes/${tara}:${D}`, `likes/${D}:9100000000000000001`]) assert.ok(!mem.has(k), k);
+  assert.ok(!JSON.parse(mem.get(`vouches/${tara}`).data).approved.some((v) => v.authorId === D), 'their vouch left Tara\'s card');
+  assert.ok(![...mem.keys()].some((k) => k.startsWith('queue/') && JSON.parse(mem.get(k).data).authorId === D), 'pending vouch removed');
+  assert.equal((await (await like(req('/api/like?handle=tara'))).json()).count, taraLikes - 1, 'their like is gone');
+  assert.equal((await page(req('/u/leaver'), { params: { handle: 'leaver' } })).status, 404, 'card gone');
+  assert.equal((await account(req('/api/me', { id: D }))).status, 401);
+  assert.equal(typeof deleteAccount, 'function');
+});

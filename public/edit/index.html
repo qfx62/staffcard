@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=20">
+<link rel="stylesheet" href="/css/app.css?v=21">
 </head>
 <body class="dash-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -100,6 +100,7 @@
             <li><b id="stPending">0</b><span>Waiting for verification</span></li>
             <li><b id="stChanges">0</b><span>Need changes</span></li>
             <li><b id="stVouches">0</b><span id="stRating">Vouches</span></li>
+            <li class="st-likes"><b id="stLikes">0</b><span>Likes on your card</span></li>
           </ul>
           <div class="ov-grid">
             <div class="panel">
@@ -262,7 +263,19 @@
           <div class="panel">
             <h3>Account</h3>
             <div class="set-row"><div><b>Signed in with Discord</b><small id="setDiscord"></small></div><a class="btn btn-ghost btn-sm" href="/api/auth/logout">Sign out</a></div>
-            <div class="set-row"><div><b>Privacy</b><small>Read how StaffCard uses your data, or ask us to delete it.</small></div><a class="btn btn-ghost btn-sm" href="/privacy/" target="_blank" rel="noopener">Privacy</a></div>
+            <div class="set-row"><div><b>Privacy</b><small>Read how StaffCard uses your data.</small></div><a class="btn btn-ghost btn-sm" href="/privacy/" target="_blank" rel="noopener">Privacy</a></div>
+          </div>
+          <div class="panel danger-zone">
+            <h3>Danger zone</h3>
+            <div class="set-row">
+              <div><b>Delete account</b><small>Deletes your card, handle, roles, vouches, likes and uploads, and removes the vouches you wrote on other cards. This can't be undone.</small></div>
+              <button type="button" class="hold-del" id="deleteAcc" data-sfx="off" aria-describedby="holdHint">
+                <span class="hd-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span class="hd-text">Hold to delete</span></span>
+                <span class="hd-fill" aria-hidden="true"><span class="hd-label"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span class="hd-text">Hold to delete</span></span></span>
+                <i class="hd-edge" aria-hidden="true"></i>
+              </button>
+            </div>
+            <small class="hold-hint" id="holdHint">Press and hold for 2 seconds (or hold Space). Let go to cancel.</small>
           </div>
         </section>
       </form>
@@ -316,12 +329,13 @@ import {
 } from '/js/shared.mjs?v=18';
 import { enhanceDateInputs } from '/js/datepicker.mjs';
 import { mountLogoField } from '/js/logo-upload.mjs';
-import { isOn as sfxOn, play, setOn as setSfx } from '/js/sfx.mjs';
+import { isOn as sfxOn, play, setOn as setSfx } from '/js/sfx.mjs?v=2';
 wireAvatarFallback();
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
 const rid = () => 'r' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+let likeCount = 0;
 let me, dirty = false, avatarUrl, discordAvatarUrl, tags = [], look = cleanAppearance({}), coverUrl = null;
 
 /* ---------- navigation ---------- */
@@ -658,6 +672,7 @@ function renderOverview() {
   $('ovLink').hidden = !live; $('copy').hidden = !live; $('open').hidden = !live; $('shareBtn').hidden = !live;
   $('stVerified').textContent = n.verified; $('stPending').textContent = n.pending; $('stChanges').textContent = n.changes;
   $('stVouches').textContent = n.vouches;
+  $('stLikes').textContent = likeCount;
   $('stRating').textContent = n.rating ? `Vouches · ${n.rating.toFixed(1)} ★` : 'Vouches';
   $('ovMini').innerHTML = `<img src="${esc(avatarUrl)}" alt="" class="avatar-fallback"><b>${esc(c.displayName)}</b><small>@${esc(me.user.handle)}</small>`;
   const checks = [
@@ -720,6 +735,54 @@ $('shareBtn').onclick = async () => {
 
 /* ---------- Settings ---------- */
 $('sfxToggle').addEventListener('change', (e) => { e.stopPropagation(); setSfx(e.target.checked); if (e.target.checked) play('success'); });
+
+// Hold to delete: the red fill sweeps across while held, rewinds when let go, deletes at 100%.
+(() => {
+  const btn = $('deleteAcc'), HOLD = 2000, REWIND = 450;
+  const labels = btn.querySelectorAll('.hd-text');
+  let p = 0, holding = false, last = 0, raf = 0, done = false;
+  const set = (v) => { p = v; btn.style.setProperty('--p', v.toFixed(4)); };
+  const label = (t) => labels.forEach((l) => { l.textContent = t; });
+  const frame = (now) => {
+    const dt = now - last; last = now;
+    set(Math.min(1, Math.max(0, p + (holding ? dt / HOLD : -dt / REWIND))));
+    if (p >= 1 && holding) return finish();
+    if (holding || p > 0) raf = requestAnimationFrame(frame);
+    else btn.classList.remove('holding');
+  };
+  const start = (e) => {
+    if (done || holding || (e.button != null && e.button !== 0)) return;
+    holding = true; btn.classList.add('holding'); play('tap');
+    navigator.vibrate?.(12);
+    cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame);
+  };
+  const stop = () => {
+    if (!holding || done) return;
+    holding = false;
+    if (p > 0.04) play('close');
+    cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame);
+  };
+  async function finish() {
+    done = true; holding = false; set(1);
+    btn.classList.add('confirmed'); label('Deleting…'); play('erase'); navigator.vibrate?.([20, 40, 30]);
+    try {
+      const r = await fetch('/api/me', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Could not delete your account.');
+      label('Account deleted');
+      dirty = false;
+      setTimeout(() => location.replace('/?deleted=1'), 1100);
+    } catch (err) {
+      done = false; btn.classList.remove('confirmed', 'holding'); label('Hold to delete'); set(0);
+      setMsg(err.message, 'bad');
+    }
+  }
+  btn.addEventListener('pointerdown', (e) => { btn.setPointerCapture?.(e.pointerId); start(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => btn.addEventListener(t, stop));
+  btn.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(e); } });
+  btn.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stop(); });
+  btn.addEventListener('blur', stop);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+})();
 
 /* ---------- save / publish ---------- */
 function setMsg(text, cls = '') {
@@ -815,8 +878,8 @@ function init() {
 me = await fetch('/api/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 if (!me) location.replace('/signup');
 else if (!me.user.handle) location.replace('/welcome/');
-else init();
+else { likeCount = me.likes || 0; init(); }
 </script>
-<script type="module" src="/js/sfx.mjs"></script>
+<script type="module" src="/js/sfx.mjs?v=2"></script>
 </body>
 </html>

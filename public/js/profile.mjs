@@ -1,6 +1,6 @@
 // Public profile page: Share button + "Leave a vouch".
 import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=18';
-import { play } from './sfx.mjs?v=1';
+import { play } from './sfx.mjs?v=2';
 wireAvatarFallback();
 
 // The planet behind the card (skipped on very small or data-saving connections; the CSS background stays).
@@ -16,6 +16,66 @@ const refit = fitCard();
 wireExpanders(document, refit);
 wireTilt();
 animateStats();
+
+/* ---------- like button: one like per person, can be taken back ---------- */
+const likeBtn = document.getElementById('likeBtn');
+if (likeBtn) {
+  const handle = document.getElementById('likeBar').dataset.handle;
+  const countEl = document.getElementById('likeCount'), labelEl = likeBtn.querySelector('.like-label');
+  let liked = false, count = +countEl.textContent || 0, busy = false;
+  const render = (roll) => {
+    likeBtn.classList.toggle('on', liked);
+    likeBtn.setAttribute('aria-pressed', String(liked));
+    likeBtn.setAttribute('aria-label', `${liked ? 'Liked' : 'Like this card'} (${count} ${count === 1 ? 'like' : 'likes'})`);
+    labelEl.textContent = liked ? 'Liked' : 'Like';
+    if (String(count) !== countEl.textContent) {
+      countEl.textContent = count;
+      if (roll) { countEl.classList.remove('roll'); void countEl.offsetWidth; countEl.classList.add('roll'); }
+    }
+  };
+  const burst = () => {
+    likeBtn.classList.remove('pop'); void likeBtn.offsetWidth; likeBtn.classList.add('pop');
+    const heart = likeBtn.querySelector('.like-heart');
+    for (let i = 0; i < 8; i++) {
+      const s = document.createElement('i');
+      s.className = 'like-spark';
+      s.style.setProperty('--a', `${i * 45 + 22}deg`);
+      s.style.setProperty('--c', i % 2 ? '#c9b8ff' : '#ff8fc0');
+      heart.append(s);
+      setTimeout(() => s.remove(), 700);
+    }
+  };
+  const state = await fetch(`/api/like?handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (state) { liked = state.liked; count = state.count; render(false); }
+  if (state?.self) {
+    likeBtn.removeAttribute('href'); likeBtn.setAttribute('aria-disabled', 'true');
+    labelEl.textContent = count === 1 ? 'like on your card' : 'likes on your card';
+    likeBtn.prepend(likeBtn.querySelector('.like-heart'));
+    likeBtn.append(labelEl); countEl.style.borderLeft = '0'; countEl.style.paddingLeft = '0';
+  } else if (state?.signedIn) {
+    likeBtn.removeAttribute('href'); likeBtn.tabIndex = 0;
+    const toggle = async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      busy = true;
+      const before = { liked, count };
+      liked = !liked; count += liked ? 1 : -1;
+      render(true);
+      if (liked) { burst(); play('like'); navigator.vibrate?.(10); } else play('tick');
+      try {
+        const r = await fetch('/api/like', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, like: liked }) });
+        const data = await r.json().catch(() => ({}));
+        if (r.status === 401) { location.href = `/api/auth/login?next=${encodeURIComponent('/u/' + handle)}`; return; }
+        if (!r.ok) throw new Error(data.error || 'Could not save your like.');
+        liked = data.liked; count = data.count; render(false);
+      } catch (ex) { ({ liked, count } = before); render(false); toast(ex.message); play('error'); }
+      finally { busy = false; }
+    };
+    likeBtn.addEventListener('click', toggle);
+    likeBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') toggle(e); });
+  }
+  // Signed out: the button links to Discord sign-in and comes back to this card.
+}
 
 const cta = document.getElementById('vouchCta');
 if (cta) {

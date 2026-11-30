@@ -1099,3 +1099,69 @@ body.dash-page{background:radial-gradient(70% 50% at 70% -10%,rgba(109,61,245,.1
 @keyframes holoTile{from{background-position:100% 0}to{background-position:70% 30%}}
 .opt:has(input:checked) .art.fi-frosted s,.opt:has(input:checked) .art.fi-matte s,.opt:has(input:checked) .art.fi-holo s{border-color:rgba(222,214,255,.6)}
 @media (prefers-reduced-motion:reduce){.art.fi-holo s::after{animation:none}}
+
+/* ---------- overview: five stats (likes) ---------- */
+.ov-stats{grid-template-columns:repeat(5,1fr)}
+.ov-stats li.st-likes b{color:#ff9cc6}
+@media (max-width:1100px){.ov-stats{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:760px){.ov-stats{grid-template-columns:repeat(2,1fr)}.ov-stats li.st-likes{grid-column:1/-1}}
+
+/* ---------- settings: danger zone + hold to delete ---------- */
+.danger-zone{border-color:rgba(255,138,154,.22);background:linear-gradient(180deg,rgba(255,95,122,.05),rgba(255,95,122,.015))}
+.danger-zone h3{color:#ffb1bd}
+.hold-hint{display:block;margin-top:10px;font-size:12px;color:var(--muted-2)}
+.hold-del{--p:0;position:relative;flex:none;display:inline-grid;place-items:center;min-width:206px;height:46px;padding:0 22px;border-radius:999px;overflow:hidden;cursor:pointer;
+  font:600 14.5px var(--font);color:#ff9aa9;background:rgba(255,95,122,.07);border:1px solid rgba(255,138,154,.34);
+  -webkit-user-select:none;user-select:none;touch-action:none;-webkit-touch-callout:none;
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .3s}
+.hold-del:hover{border-color:rgba(255,138,154,.6);box-shadow:0 0 0 4px rgba(255,95,122,.08)}
+.hold-del:focus-visible{outline:2px solid #ff8a9a;outline-offset:3px}
+.hold-del.holding{transform:scale(.97);border-color:rgba(255,138,154,.75);box-shadow:0 0 calc(10px + var(--p)*28px) rgba(255,70,110,calc(.15 + var(--p)*.45))}
+.hd-label{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;pointer-events:none}
+.hd-label svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hd-fill{position:absolute;inset:0;display:grid;place-items:center;color:#fff;pointer-events:none;
+  background:linear-gradient(90deg,#ff4d74,#e93368 55%,#b8235e);
+  clip-path:inset(0 calc(100% - var(--p)*100%) 0 0)}
+.hd-fill::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 55%);pointer-events:none}
+.hd-fill .hd-label{position:relative;text-shadow:0 1px 8px rgba(120,0,40,.45)}
+.hd-edge{position:absolute;top:0;bottom:0;left:calc(var(--p)*100%);width:2px;margin-left:-1px;pointer-events:none;opacity:0;
+  background:#ffe3ea;box-shadow:0 0 12px 3px rgba(255,120,160,.9),0 0 30px 6px rgba(255,70,120,.5);transition:opacity .2s}
+.hold-del.holding .hd-edge{opacity:1}
+.hold-del.holding .hd-label svg{animation:binShake .5s ease-in-out infinite;transform-origin:50% 30%}
+@keyframes binShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+.hold-del.confirmed{animation:delPop .55s cubic-bezier(.2,.8,.2,1.3);border-color:#ff6b88;cursor:default}
+.hold-del.confirmed .hd-edge{opacity:0}
+@keyframes delPop{0%{transform:scale(.97)}45%{transform:scale(1.05)}100%{transform:scale(1)}}
+@media (max-width:640px){.danger-zone .set-row{flex-direction:column;align-items:stretch}.hold-del{width:100%}}
+@media (prefers-reduced-motion:reduce){.hold-del.holding .hd-label svg,.hold-del.confirmed{animation:none}}
+
+/* ---------- public profile: like button ---------- */
+.like-bar{display:flex;justify-content:center;margin:22px auto 0}
+.like-btn{position:relative;display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 18px 0 14px;border-radius:999px;cursor:pointer;
+  font:600 14.5px var(--font);color:var(--ink);background:rgba(20,14,44,.55);border:1px solid var(--line-strong);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,background .3s,box-shadow .3s}
+.like-btn:hover{transform:translateY(-1px);border-color:rgba(255,130,180,.5);box-shadow:0 10px 30px -12px rgba(255,90,160,.45)}
+.like-btn:active{transform:scale(.96)}
+.like-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.like-btn[aria-disabled="true"]{cursor:default}
+.like-btn[aria-disabled="true"]:hover{transform:none;box-shadow:none;border-color:var(--line-strong)}
+.like-heart{position:relative;display:grid;place-items:center;width:22px;height:22px}
+.like-heart svg{width:21px;height:21px;fill:transparent;stroke:#ffb3cf;stroke-width:2;stroke-linejoin:round;transition:fill .25s,stroke .25s,filter .3s}
+.like-btn.on{border-color:rgba(255,120,175,.55);background:linear-gradient(180deg,rgba(255,90,160,.2),rgba(124,77,255,.16))}
+.like-btn.on .like-heart svg{fill:#ff6fa8;stroke:#ff6fa8;filter:drop-shadow(0 0 8px rgba(255,90,160,.7))}
+.like-btn.pop .like-heart svg{animation:heartPop .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes heartPop{0%{transform:scale(.6)}40%{transform:scale(1.35)}65%{transform:scale(.9)}100%{transform:scale(1)}}
+.like-heart::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #ff8fc0;opacity:0;transform:scale(.3);pointer-events:none}
+.like-btn.pop .like-heart::after{animation:likeRing .55s ease-out}
+@keyframes likeRing{0%{opacity:.9;transform:scale(.3)}100%{opacity:0;transform:scale(1.6)}}
+.like-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;pointer-events:none;background:var(--c);
+  transform:rotate(var(--a)) translateY(0) scale(1);animation:likeSpark .6s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes likeSpark{to{transform:rotate(var(--a)) translateY(-22px) scale(.2);opacity:0}}
+.like-label{color:var(--muted)}
+.like-btn.on .like-label{color:#ffd0e3}
+.like-count{position:relative;display:inline-block;min-width:1ch;padding-left:11px;border-left:1px solid var(--line-strong);font-variant-numeric:tabular-nums}
+.like-count.roll{animation:countRoll .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes countRoll{from{transform:translateY(55%);opacity:0}to{transform:none;opacity:1}}
+.like-bar{animation:secIn .7s .65s cubic-bezier(.2,.8,.2,1) backwards}
+@media (prefers-reduced-motion:reduce){.like-bar,.like-btn.pop .like-heart svg,.like-btn.pop .like-heart::after,.like-spark,.like-count.roll{animation:none!important}.like-spark{display:none}}

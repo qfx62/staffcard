@@ -4,6 +4,7 @@ import { AVAILABILITY, cardColors, esc, handleKey, handleProblem, renderBadgeBlo
 import { coverUrl } from './cover.mjs';
 import { SECURITY_HEADERS, avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from './server.mjs';
 import { withAuthors } from './vouch-authors.mjs';
+import { countLikes } from './like.mjs';
 
 const shell = ({ title, description, canonical, image, body, status = 200, noindex = false, sky = null }) =>
   new Response(`<!doctype html>
@@ -24,7 +25,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=18">
+<link rel="stylesheet" href="/css/app.css?v=21">
 ${sky ? `<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.143.0/build/three.module.js","three/examples/jsm/":"https://unpkg.com/three@0.143.0/examples/jsm/"}}</script>` : ''}
 </head>
 <body class="app${sky ? ' has-sky' : ''}">
@@ -35,7 +36,7 @@ ${sky ? `<canvas class="sky" aria-hidden="true" data-from="${esc(sky.from)}" dat
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
-<script type="module" src="/js/profile.mjs?v=16"></script>
+<script type="module" src="/js/profile.mjs?v=17"></script>
 </body>
 </html>`, {
     status,
@@ -65,6 +66,15 @@ const vouchSection = (h, name) => `
     <div class="vd-actions"><button type="button" class="btn btn-ghost" id="vdCancel">Cancel</button><button type="submit" class="btn btn-primary" id="vdSend">Send vouch</button></div>
   </form>
 </dialog>`;
+
+// Like button: the count is rendered here; the page script fills in whether the visitor liked it.
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8.1 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.7 3.6 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
+const likeBar = (h, count) => `
+<div class="like-bar" id="likeBar" data-handle="${esc(h)}">
+  <a class="like-btn" id="likeBtn" role="button" data-sfx="off" href="/api/auth/login?next=${encodeURIComponent('/u/' + h)}" aria-pressed="false" aria-label="Like this card (${count} ${count === 1 ? 'like' : 'likes'})">
+    <span class="like-heart">${HEART}</span><span class="like-label">Like</span><b class="like-count" id="likeCount">${count}</b>
+  </a>
+</div>`;
 
 const notFound = () => shell({
   title: 'Profile not found · StaffCard',
@@ -111,6 +121,6 @@ export default async (req, context) => {
     description,
     canonical: urlFor(h, req),
     image: image.startsWith('http') ? image : `${origin}${image}`,
-    body: renderBadgeBlock({ ...card, interactive: true }) + renderDetails(card) + vouchSection(h, c.displayName),
+    body: renderBadgeBlock({ ...card, interactive: true }) + likeBar(h, await countLikes(id)) + renderDetails(card) + vouchSection(h, c.displayName),
   });
 };

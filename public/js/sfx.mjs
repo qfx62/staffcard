@@ -76,6 +76,17 @@ const SOUNDS = {
   },
   // Something went wrong: muted, non-alarming low pulse.
   error(t) { tone(t, { freq: 196, to: 150, dur: 0.16, gain: 0.14, type: 'sine', attack: 0.01 }); tone(t + 0.11, { freq: 170, to: 130, dur: 0.16, gain: 0.1 }); },
+  // Like: a bright, soft double pluck.
+  like(t) {
+    tone(t, { freq: 880, to: 1320, dur: 0.09, gain: 0.08, type: 'triangle', attack: 0.004 });
+    tone(t + 0.06, { freq: 1760, dur: 0.14, gain: 0.05, type: 'sine', attack: 0.004 });
+    noise(t, { dur: 0.02, gain: 0.06, freq: 4200, q: 2 });
+  },
+  // Account deleted: a falling, airy sweep.
+  erase(t) {
+    noise(t, { dur: 0.35, gain: 0.07, freq: 1200, q: 0.6 });
+    tone(t, { freq: 520, to: 130, dur: 0.38, gain: 0.1, attack: 0.01 });
+  },
   // Upload starts: short airy lift.
   lift(t) { noise(t, { dur: 0.14, gain: 0.05, freq: 900, q: 0.7 }); tone(t, { freq: 420, to: 760, dur: 0.14, gain: 0.05, attack: 0.03 }); },
 };

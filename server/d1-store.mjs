@@ -56,6 +56,12 @@ export function d1Store(db) {
         : await db.prepare('SELECT key, value FROM kv WHERE key >= ?1 AND key < ?2 ORDER BY updated_at ASC LIMIT ?3').bind(prefix, end, limit).all();
       return (res?.results || []).map((r) => ({ key: r.key, value: decode(r.value, 'json') }));
     },
+    /** How many keys start with a prefix. */
+    async count(prefix) {
+      const row = await db.prepare('SELECT COUNT(*) AS n FROM kv WHERE key >= ?1 AND key < ?2')
+        .bind(prefix, prefix + String.fromCharCode(0xffff)).first();
+      return Number(row?.n || 0);
+    },
     /** The last key under a prefix (in key order), or null. */
     async lastKey(prefix) {
       const row = await db.prepare('SELECT key FROM kv WHERE key >= ?1 AND key < ?2 ORDER BY key DESC LIMIT 1')

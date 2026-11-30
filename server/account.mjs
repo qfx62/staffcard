@@ -4,8 +4,11 @@
 //   POST /api/handle {handle}       claim a handle (once)
 //   PUT  /api/profile {content}     save the draft content
 //   POST /api/profile {action}      publish | unpublish
+//   DELETE /api/me {confirm}        delete the account (Settings → Danger zone)
 import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboardingContent } from '../public/js/shared.mjs';
-import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, siteConfig, store, urlFor } from './server.mjs';
+import { accountView, clearSessionCookie, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, siteConfig, store, urlFor } from './server.mjs';
+import { deleteAccount } from './delete-account.mjs';
+import { countLikes } from './like.mjs';
 import { syncRoles } from './review.mjs';
 import { settleLogos } from './server-logo.mjs';
 import { withAuthors } from './vouch-authors.mjs';
@@ -62,7 +65,15 @@ export default async (req) => {
   if (pathname === '/api/me' && method === 'GET') {
     // The dashboard shows who vouched (name, @handle, picture), like the public card.
     const approved = await withAuthors(acc.vouches?.approved, siteConfig(req).origin, 200);
-    return json(accountView({ ...acc, vouches: { ...acc.vouches, approved } }, req));
+    return json({ ...accountView({ ...acc, vouches: { ...acc.vouches, approved } }, req), likes: await countLikes(id) });
+  }
+
+  /* ---- DELETE /api/me {confirm:"delete"}: delete the account and everything on it ---- */
+  if (pathname === '/api/me' && method === 'DELETE') {
+    const body = await readJson(req);
+    if (body?.confirm !== 'delete') return fail(400, 'Confirm the deletion first.');
+    await deleteAccount(id, acc);
+    return json({ ok: true }, 200, { 'set-cookie': clearSessionCookie() });
   }
 
   /* ---- /api/onboarding: first-time setup, creates the first draft in one request ---- */
