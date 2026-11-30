@@ -13,7 +13,7 @@
 //   GET  job?id=                            a job and its applicant count
 //   POST apply {job_id, applicant_discord_id}   one application per person per job
 import { timingSafeEqual } from 'node:crypto';
-import { AVAILABILITY, THEMES, cleanAppearance, mainRole } from '../public/js/shared.mjs';
+import { AVAILABILITY, cardColors, cleanAppearance, mainRole } from '../public/js/shared.mjs';
 import { isStaff } from './review.mjs';
 import { SECURITY_HEADERS, avatarUrl, env, fail, json, loadAccount, randomToken, siteConfig, store, urlFor } from './server.mjs';
 import { withAuthors } from './vouch-authors.mjs';
@@ -43,7 +43,7 @@ export function cardSummary(acc, req, withVouchAuthors = null) {
   const ordered = (list) => [...list.filter((v) => !v.imported), ...list.filter((v) => v.imported)];
   const counted = all.filter((v) => !v.imported);
   const rating = counted.length ? Math.round((counted.reduce((s, v) => s + (+v.rating || 0), 0) / counted.length) * 10) / 10 : null;
-  const theme = THEMES[cleanAppearance(acc.appearance).theme];
+  const theme = cardColors(acc.appearance);
   const av = AVAILABILITY[c.availability] || AVAILABILITY.open;
   const img = avatarUrl(acc.user, c, origin);
   return {

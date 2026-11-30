@@ -1,5 +1,5 @@
 // Public profile page: Share button + "Leave a vouch".
-import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=14';
+import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=16';
 import { play } from './sfx.mjs?v=1';
 wireAvatarFallback();
 
@@ -35,6 +35,12 @@ if (cta) {
     btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
   }
   // Not signed in: the button already links to Discord sign-in and comes back here.
+  // Vouch request links (yourcard#vouch): jump to the vouch box and open the form when possible.
+  if (location.hash === '#vouch') {
+    cta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    cta.classList.add('linked');
+    if (state?.canVouch && btn.isConnected) setTimeout(() => btn.click(), 500);
+  }
 
   form.text.addEventListener('input', () => { count.textContent = `${form.text.value.length}/${VOUCH.max}`; });
   document.getElementById('vdCancel').onclick = () => dlg.close();

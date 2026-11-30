@@ -154,6 +154,7 @@ export function accountView(acc, req) {
       publishedAt: acc.user.publishedAt || null,
       url: acc.user.handle ? urlFor(acc.user.handle, req) : null,
       avatarUrl: avatarUrl(acc.user, acc.content, origin),
+      coverUrl: acc.appearance?.cover?.kind === 'image' && acc.appearance.cover.v ? `/api/cover/${acc.user.discordId}?v=${acc.appearance.cover.v}` : null,
       discordAvatarUrl: avatarUrl(acc.user, { avatar: 'discord' }, origin),
     },
     content: acc.content,

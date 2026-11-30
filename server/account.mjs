@@ -5,9 +5,10 @@
 //   PUT  /api/profile {content}     save the draft content
 //   POST /api/profile {action}      publish | unpublish
 import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboardingContent } from '../public/js/shared.mjs';
-import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, store, urlFor } from './server.mjs';
+import { accountView, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, siteConfig, store, urlFor } from './server.mjs';
 import { syncRoles } from './review.mjs';
 import { settleLogos } from './server-logo.mjs';
+import { withAuthors } from './vouch-authors.mjs';
 import { emit } from './events.mjs';
 
 async function readJson(req) {
@@ -58,7 +59,11 @@ export default async (req) => {
   if (!acc) return fail(401, 'Sign in first.');
 
   /* ---- /api/me ---- */
-  if (pathname === '/api/me' && method === 'GET') return json(accountView(acc, req));
+  if (pathname === '/api/me' && method === 'GET') {
+    // The dashboard shows who vouched (name, @handle, picture), like the public card.
+    const approved = await withAuthors(acc.vouches?.approved, siteConfig(req).origin, 200);
+    return json(accountView({ ...acc, vouches: { ...acc.vouches, approved } }, req));
+  }
 
   /* ---- /api/onboarding: first-time setup, creates the first draft in one request ---- */
   if (pathname === '/api/onboarding' && method === 'POST') {
@@ -102,7 +107,13 @@ export default async (req) => {
       if (errors.length) return fail(422, errors[0], { errors });
       await settleLogos(id, acc.content, content);
       // Appearance is stored on its own, so new style options never touch content or URLs.
-      const appearance = body.appearance ? cleanAppearance({ ...acc.appearance, ...body.appearance }) : acc.appearance;
+      let appearance = body.appearance ? cleanAppearance({ ...acc.appearance, ...body.appearance }) : acc.appearance;
+      if (body.appearance) {
+        // The cover image version belongs to /api/cover: keep the stored one, and only allow "image" when one was uploaded.
+        const stored = cleanAppearance(acc.appearance).cover.v;
+        appearance = { ...appearance, cover: { ...appearance.cover, v: stored } };
+        if (appearance.cover.kind === 'image' && !stored) appearance.cover.kind = 'none';
+      }
       await s.setJSON(`content/${id}`, content);
       if (body.appearance) await s.setJSON(`appearance/${id}`, appearance);
       const verification = await syncRoles(acc, content);

@@ -108,14 +108,22 @@ export function cleanContent(input = {}) {
     c.roles.push(role);
   });
 
+  let pinned = false;
   (Array.isArray(input.links) ? input.links : []).slice(0, LIMITS.links).forEach((l, i) => {
     const label = str(l?.label, LIMITS.linkLabel);
-    const raw = str(l?.url, LIMITS.linkUrl);
+    let raw = str(l?.url, LIMITS.linkUrl);
     if (!label && !raw) return;
-    let ok = false;
-    try { const u = new URL(raw); ok = u.protocol === 'https:' && !u.username && !u.password; } catch {}
-    if (!ok) { errors.push(`Link ${i + 1}: use a full https:// address.`); return; }
-    c.links.push({ label: label || new URL(raw).hostname.replace(/^www\./, ''), url: raw });
+    // Email links: a plain address (or mailto:) becomes mailto:address.
+    const email = raw.replace(/^mailto:/i, '');
+    const isMail = (l?.icon === 'email' || /^mailto:/i.test(raw)) && /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email);
+    if (isMail) raw = `mailto:${email}`;
+    let ok = isMail;
+    if (!ok) try { const u = new URL(raw); ok = u.protocol === 'https:' && !u.username && !u.password; } catch {}
+    if (!ok) { errors.push(l?.icon === 'email' ? `Link ${i + 1}: enter a valid email address.` : `Link ${i + 1}: use a full https:// address.`); return; }
+    const icon = Object.hasOwn(LINK_ICONS, l?.icon) ? l.icon : detectLinkIcon(raw);
+    const pin = !!l?.pinned && !pinned;
+    if (pin) pinned = true;
+    c.links.push({ label: label || (isMail ? 'Email' : LINK_ICONS[icon]?.hosts ? LINK_ICONS[icon].name : new URL(raw).hostname.replace(/^www\./, '')), url: raw, icon, pinned: pin });
   });
 
   return { content: c, errors };
@@ -186,18 +194,98 @@ export const THEMES = {
 };
 export const DEFAULT_THEME = 'nebula';
 
+/* ---------------- cosmetics ----------------
+ * Every option has a default that matches how cards looked before it existed, so old cards never change by themselves. */
+export const COVER_PRESETS = {
+  theme:   { name: 'Theme' },
+  nebula:  { name: 'Nebula',  css: 'radial-gradient(120% 140% at 15% 0%,#8b5cf6 0%,transparent 55%),radial-gradient(90% 120% at 100% 100%,#312e81 0%,transparent 60%),#140c2e' },
+  aurora:  { name: 'Aurora',  css: 'linear-gradient(120deg,#0f766e,#2563eb 45%,#7c3aed)' },
+  sunset:  { name: 'Sunset',  css: 'linear-gradient(120deg,#f97316,#e11d48 50%,#6d28d9)' },
+  ocean:   { name: 'Ocean',   css: 'linear-gradient(160deg,#0ea5e9,#1e3a8a 60%,#0b1026)' },
+  ember:   { name: 'Ember',   css: 'radial-gradient(100% 140% at 80% 0%,#f59e0b,transparent 55%),linear-gradient(120deg,#7f1d1d,#ea580c)' },
+  midnight:{ name: 'Midnight',css: 'radial-gradient(60% 120% at 50% 120%,#4c1d95,transparent 70%),linear-gradient(180deg,#0b0720,#120a2e)' },
+  mono:    { name: 'Mono',    css: 'linear-gradient(135deg,#27272a,#09090b)' },
+};
+export const COSMETICS = {
+  mode:   { dark: 'Dark', light: 'Light' },
+  frame:  { orbit: 'Orbit', ring: 'Thin ring', glow: 'Soft glow', glass: 'Glass rim' },
+  finish: { frosted: 'Frosted glass', matte: 'Matte', holo: 'Holographic' },
+  motion: { sweep: 'Tilt + light sweep', tilt: 'Soft tilt', still: 'Still' },
+  layout: { split: 'Split portfolio', compact: 'Compact card', timeline: 'Career timeline' },
+};
+const pick = (v, options, fallback) => (Object.hasOwn(options, v) ? v : fallback);
+const pct = (v, fallback = 50) => (Number.isFinite(+v) ? Math.max(0, Math.min(100, Math.round(+v))) : fallback);
+export const isHex = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
+
 /** Cleans appearance settings. New options get added here with defaults, so old cards keep working. */
 export function cleanAppearance(input = {}) {
+  const c = input?.cover || {};
+  const kind = pick(c.kind, { none: 1, gradient: 1, image: 1 }, 'none');
   return {
     layoutVersion: 1,
     theme: Object.hasOwn(THEMES, input?.theme) ? input.theme : DEFAULT_THEME,
+    mode: pick(input?.mode, COSMETICS.mode, 'dark'),
+    accent: isHex(input?.accent) ? input.accent.toLowerCase() : '',
+    cover: {
+      kind,
+      preset: pick(c.preset, COVER_PRESETS, 'theme'),
+      v: Number.isInteger(c.v) && c.v > 0 ? c.v : 0, // uploaded image version, owned by /api/cover
+      yDesktop: pct(c.yDesktop), yMobile: pct(c.yMobile),
+    },
+    frame: pick(input?.frame, COSMETICS.frame, 'orbit'),
+    finish: pick(input?.finish, COSMETICS.finish, 'frosted'),
+    motion: pick(input?.motion, COSMETICS.motion, 'sweep'),
+    layout: pick(input?.layout, COSMETICS.layout, 'split'),
   };
 }
 
-const themeStyle = (key) => {
-  const t = THEMES[key] || THEMES[DEFAULT_THEME];
+/** The three card colours: the theme's, or ones derived from a custom accent. */
+export function cardColors(appearance = {}) {
+  const a = cleanAppearance(appearance);
+  const t = THEMES[a.theme] || THEMES[DEFAULT_THEME];
+  if (!a.accent) return { from: t.from, via: t.via, to: t.to };
+  const n = parseInt(a.accent.slice(1), 16), ch = [n >> 16, (n >> 8) & 255, n & 255];
+  const hex = (k) => `#${ch.map((x) => Math.round(k > 0 ? x + (255 - x) * k : x * (1 + k)).toString(16).padStart(2, '0')).join('')}`;
+  return { from: hex(0.55), via: a.accent, to: hex(-0.55) };
+}
+const themeStyle = (key, appearance = null) => {
+  const t = appearance ? cardColors(appearance) : (THEMES[key] || THEMES[DEFAULT_THEME]);
   return `--t1:${t.from};--t2:${t.via};--t3:${t.to}`;
 };
+const coverStyle = (a, coverUrl) => {
+  const { cover } = a;
+  if (cover.kind === 'image' && coverUrl) return `background-image:url('${esc(coverUrl)}');--cy-d:${cover.yDesktop}%;--cy-m:${cover.yMobile}%`;
+  if (cover.preset === 'theme' || !COVER_PRESETS[cover.preset]?.css) return 'background:linear-gradient(120deg,var(--t1),var(--t2) 45%,var(--t3))';
+  return `background:${COVER_PRESETS[cover.preset].css}`;
+};
+
+/* ---------------- link icons (public/img/links) ---------------- */
+export const LINK_ICONS = {
+  website:    { name: 'Website' },
+  portfolio:  { name: 'Portfolio' },
+  discord:    { name: 'Discord',    hosts: ['discord.gg', 'discord.com', 'discordapp.com'] },
+  github:     { name: 'GitHub',     hosts: ['github.com'] },
+  x:          { name: 'X',          hosts: ['x.com', 'twitter.com'] },
+  youtube:    { name: 'YouTube',    hosts: ['youtube.com', 'youtu.be'] },
+  twitch:     { name: 'Twitch',     hosts: ['twitch.tv'] },
+  tiktok:     { name: 'TikTok',     hosts: ['tiktok.com'] },
+  instagram:  { name: 'Instagram',  hosts: ['instagram.com'] },
+  telegram:   { name: 'Telegram',   hosts: ['t.me', 'telegram.me', 'telegram.org'] },
+  reddit:     { name: 'Reddit',     hosts: ['reddit.com'] },
+  builtbybit: { name: 'BuiltByBit', hosts: ['builtbybit.com'] },
+  modrinth:   { name: 'Modrinth',   hosts: ['modrinth.com'] },
+  curseforge: { name: 'CurseForge', hosts: ['curseforge.com'] },
+  email:      { name: 'Email' },
+};
+/** Best icon for a URL (used when someone leaves the icon on "Automatic"). */
+export function detectLinkIcon(url) {
+  if (/^mailto:/i.test(url || '')) return 'email';
+  let host = '';
+  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { return 'website'; }
+  for (const [key, v] of Object.entries(LINK_ICONS)) if (v.hosts?.some((h) => host === h || host.endsWith(`.${h}`))) return key;
+  return 'website';
+}
+export const linkIconUrl = (key, style = 'glyph') => `/img/links/${style}/${Object.hasOwn(LINK_ICONS, key) ? key : 'website'}.png`;
 
 /**
  * Renders the portfolio card. Hierarchy follows the homepage "nova" card:
@@ -295,6 +383,7 @@ export function mainRole(c) {
 }
 
 export function renderBadge({ profile, appearance = {}, verification = {}, vouches = {}, interactive = true }) {
+  const look = cleanAppearance(appearance);
   const c = profile.content || emptyContent();
   const a = cleanAppearance(appearance);
   const states = verification.roles || {};
@@ -308,7 +397,9 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
   const stars = (n) => `<span class="pc-stars" aria-label="${n} of 5 stars">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
 
   // Public cards show the first few items; "View all" opens a pop-up with every role / vouch (see renderDetails).
-  const ROLE_LIMIT = interactive ? 3 : Infinity, VOUCH_LIMIT = interactive ? 3 : 4;
+  const compact = look.layout === 'compact';
+  const ROLE_LIMIT = interactive ? (compact ? 2 : look.layout === 'timeline' ? 4 : 3) : Infinity;
+  const VOUCH_LIMIT = interactive ? (compact ? 2 : 3) : 4;
   const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const viewAll = (dlg, n, what) => (interactive && n > 0 ? `<button type="button" class="bc-all" data-open="${dlg}">View all ${n} ${what}${arrow}</button>` : '');
   const roles = c.roles.length
@@ -320,12 +411,20 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
     ? `<ul class="bc-list bc-vouches">${ordered.slice(0, VOUCH_LIMIT).map((v) => vouchItem(v, { interactive })).join('')}</ul>${viewAll('vouchesDlg', ordered.length, ordered.length === 1 ? 'vouch' : 'vouches')}`
     : `<p class="bc-empty">No approved vouches yet. People you've worked with can vouch for you, and each vouch is reviewed before it counts.</p>`;
 
-  const links = c.links.length ? `<footer class="bc-links">${c.links.map((l) => {
-    const d = isDiscord(l.url);
-    return `<a class="bc-link" href="${esc(l.url)}" rel="nofollow noopener ugc" target="_blank"${interactive ? '' : ' tabindex="-1"'}>${icon(d ? 'discord' : 'link')}<span>${esc(d && (!l.label || /^(www\.)?discord(app)?\.(gg|com)$/i.test(l.label)) ? 'Discord' : (l.label || 'Portfolio'))}</span></a>`;
-  }).join('')}</footer>` : '';
+  const tab = interactive ? '' : ' tabindex="-1"';
+  const linkAttrs = (l) => `href="${esc(l.url)}"${/^mailto:/i.test(l.url) ? '' : ' rel="nofollow noopener ugc" target="_blank"'}${tab}`;
+  const linkIcon = (l, cls, style = 'glyph') => `<img class="${cls}" src="${linkIconUrl(l.icon || detectLinkIcon(l.url), style)}" alt="" width="20" height="20" loading="lazy">`;
+  const linkHost = (l) => (/^mailto:/i.test(l.url) ? l.url.slice(7) : (() => { try { return new URL(l.url).hostname.replace(/^www\./, ''); } catch { return ''; } })());
+  const showcase = c.links.find((l) => l.pinned);
+  const showcaseHtml = showcase ? `<a class="bc-showcase" ${linkAttrs(showcase)}>${linkIcon(showcase, 'bc-show-ico', 'tile')}
+      <span class="bc-show-text"><b>${esc(showcase.label)}</b><small>${esc(linkHost(showcase))}</small></span>
+      <svg class="bc-show-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>` : '';
+  const others = c.links.filter((l) => l !== showcase);
+  const links = others.length ? `<footer class="bc-links">${others.map((l) => `<a class="bc-link" ${linkAttrs(l)}>${linkIcon(l, 'bc-link-ico')}<span>${esc(l.label || LINK_ICONS[l.icon]?.name || 'Link')}</span></a>`).join('')}</footer>` : '';
+  const cover = look.cover.kind === 'none' ? '' : `<div class="bc-cover" style="${coverStyle(look, profile.coverUrl)}" aria-hidden="true"></div>`;
 
-  return `<article class="bc" data-theme="${a.theme}" style="${themeStyle(a.theme)}" aria-label="${esc(c.displayName)}'s StaffCard">
+  return `<article class="bc${cover ? ' has-cover' : ''}" data-theme="${a.theme}" data-mode="${look.mode}" data-frame="${look.frame}" data-finish="${look.finish}" data-motion="${look.motion}" data-layout="${look.layout}" style="${themeStyle(a.theme, look)}" aria-label="${esc(c.displayName)}'s StaffCard">
+    ${cover}
     <header class="bc-overview">
       <div class="bc-id">
         <span class="bc-ring"><img class="bc-avatar" src="${esc(profile.avatarUrl)}" alt="" width="76" height="76"></span>
@@ -342,6 +441,7 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
         <li><b>${approved.length}</b><span>${approved.length === 1 ? 'Vouch' : 'Vouches'}</span></li>
         <li>${rating ? `<b>${rating.toFixed(1)}</b><span>${stars(Math.round(rating))}</span>` : '<b>–</b><span>No rating yet</span>'}</li>
       </ul>
+      ${showcaseHtml}
     </header>
 
     <section class="bc-sec">
@@ -362,7 +462,7 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
     </div>
     ${links}
     <div class="bc-foot"><span>${esc(url.replace(/^https?:\/\//, ''))}</span><span>Roles and vouches checked by StaffCard</span></div>
-    <span class="bc-edge" aria-hidden="true"></span><span class="bc-glare" aria-hidden="true"></span>
+    <span class="bc-edge" aria-hidden="true"></span><span class="bc-glare" aria-hidden="true"></span>${look.finish === 'holo' ? '<span class="bc-holo" aria-hidden="true"></span>' : ''}
   </article>`;
 }
 
@@ -457,7 +557,7 @@ export function renderDetails({ profile, appearance = {}, verification = {}, vou
   const close = '<button type="button" class="xd-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
   const chip = (f, label, on = false) => `<button type="button" class="xd-chip${on ? ' on' : ''}" data-filter="${f}" aria-pressed="${on}">${label}</button>`;
 
-  const vouchDlg = ordered.length ? `<dialog class="xdlg" id="vouchesDlg" aria-labelledby="xdVTitle" style="${themeStyle(cleanAppearance(appearance).theme)}">
+  const vouchDlg = ordered.length ? `<dialog class="xdlg" id="vouchesDlg" aria-labelledby="xdVTitle" style="${themeStyle(null, appearance)}">
   <header class="xd-head"><div><p class="xd-kicker">${esc(c.displayName)}</p><h2 id="xdVTitle">All vouches</h2></div>${close}</header>
   <div class="xd-body">
     <section class="xd-summary">
@@ -476,7 +576,7 @@ export function renderDetails({ profile, appearance = {}, verification = {}, vou
   const months = c.roles.reduce((s, r) => s + roleMonths(r.start, r.end), 0);
   const verified = c.roles.filter((r) => states[r.id] === 'verified').length;
   const current = c.roles.filter((r) => r.start && !r.end).length;
-  const rolesDlg = c.roles.length ? `<dialog class="xdlg" id="rolesDlg" aria-labelledby="xdRTitle" style="${themeStyle(cleanAppearance(appearance).theme)}">
+  const rolesDlg = c.roles.length ? `<dialog class="xdlg" id="rolesDlg" aria-labelledby="xdRTitle" style="${themeStyle(null, appearance)}">
   <header class="xd-head"><div><p class="xd-kicker">${esc(c.displayName)}</p><h2 id="xdRTitle">Staff history</h2></div>${close}</header>
   <div class="xd-body">
     <ul class="xd-stats">
@@ -535,7 +635,7 @@ export function wireDetails(root = document) {
 
 /** Wraps the badge with the theme's soft glow behind it. Used by the public page, editor and onboarding. */
 export function renderBadgeBlock(opts) {
-  const t = THEMES[cleanAppearance(opts.appearance).theme];
+  const t = cardColors(opts.appearance);
   // Interactive cards (public profiles) get the 3D tilt + entrance; previews stay still while you edit.
   return `<div class="badge-wrap"${opts.interactive ? ' data-tilt' : ''} style="--glow:color-mix(in srgb, ${t.via} 55%, transparent)">${renderBadge(opts)}</div>`;
 }
@@ -609,7 +709,7 @@ export function wireTilt(root = document) {
   if (reducedMotion() || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   root.querySelectorAll('.badge-wrap[data-tilt]').forEach((wrap) => {
     const card = wrap.querySelector('.bc');
-    if (!card) return;
+    if (!card || card.dataset.motion === 'still') return;
     const MAX_X = 7, MAX_Y = 5; // degrees; tall cards tilt less vertically
     let tx = 0, ty = 0, x = 0, y = 0, gx = 50, gy = 30, tgx = 50, tgy = 30, raf = 0, over = false;
     const step = () => {

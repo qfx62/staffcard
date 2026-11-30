@@ -12,7 +12,7 @@ let ctx = null, master = null;
 const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const isOn = () => (stored() ? stored() === 'on' : !reduced());
-function setOn(on) { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch {} syncButton(); }
+export function setOn(on) { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch {} syncButton(); }
 
 function audio() {
   if (!ctx) {

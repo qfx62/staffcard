@@ -1,6 +1,7 @@
 // Public portfolio: GET /u/:handle
 // Serves published profiles only. Drafts, unknown and reserved handles get the 404 page.
-import { AVAILABILITY, THEMES, cleanAppearance, esc, handleKey, handleProblem, renderBadgeBlock, renderDetails } from '../public/js/shared.mjs';
+import { AVAILABILITY, cardColors, esc, handleKey, handleProblem, renderBadgeBlock, renderDetails } from '../public/js/shared.mjs';
+import { coverUrl } from './cover.mjs';
 import { SECURITY_HEADERS, avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from './server.mjs';
 import { withAuthors } from './vouch-authors.mjs';
 
@@ -23,7 +24,7 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=14">
+<link rel="stylesheet" href="/css/app.css?v=16">
 ${sky ? `<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.143.0/build/three.module.js","three/examples/jsm/":"https://unpkg.com/three@0.143.0/examples/jsm/"}}</script>` : ''}
 </head>
 <body class="app${sky ? ' has-sky' : ''}">
@@ -34,7 +35,7 @@ ${sky ? `<canvas class="sky" aria-hidden="true" data-from="${esc(sky.from)}" dat
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
-<script type="module" src="/js/profile.mjs?v=14"></script>
+<script type="module" src="/js/profile.mjs?v=15"></script>
 </body>
 </html>`, {
     status,
@@ -101,9 +102,9 @@ export default async (req, context) => {
 
   // Voucher names, handles and pictures for the card and the "All vouches" pop-up.
   const vouches = { ...acc.vouches, approved: await withAuthors(acc.vouches?.approved, origin, 200) };
-  const card = { profile: { handle: h, avatarUrl: image, content: c, url: urlFor(h, req) }, appearance: acc.appearance, verification: acc.verification, vouches };
+  const card = { profile: { handle: h, avatarUrl: image, content: c, url: urlFor(h, req), coverUrl: coverUrl(id, acc.appearance) }, appearance: acc.appearance, verification: acc.verification, vouches };
 
-  const t = THEMES[cleanAppearance(acc.appearance).theme];
+  const t = cardColors(acc.appearance);
   return shell({
     sky: { from: t.from, via: t.via, to: t.to },
     title: `${c.displayName} (@${h}) · StaffCard`,
