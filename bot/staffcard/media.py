@@ -3,10 +3,13 @@ is replaced with StaffCard's default picture, so cards never show an empty circl
 from __future__ import annotations
 
 import asyncio
+import io
 import time
+from pathlib import Path
 from typing import Any
 
 import aiohttp
+import discord
 
 from .config import config
 
@@ -58,6 +61,56 @@ async def fix_avatars(card: dict[str, Any]) -> dict[str, Any]:
         if ok.get(r["logoUrl"]) is False:
             r["logoUrl"] = site_logo
     return card
+
+
+DECORATIONS = Path(__file__).resolve().parent.parent / "assets" / "frames"
+_decorated: dict[tuple[str, str], bytes] = {}  # (avatar url, decoration) -> PNG
+
+
+def _compose(avatar: bytes, frame_path: Path) -> bytes:
+    """Avatar cut into a circle, with the decoration on top (the frame's see-through middle is ~68% of it)."""
+    from PIL import Image, ImageDraw  # imported here so the bot still starts if Pillow is missing
+
+    size = 512
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    hole = int(size * 0.69)
+    av = Image.open(io.BytesIO(avatar)).convert("RGBA").resize((hole, hole), Image.LANCZOS)
+    mask = Image.new("L", (hole, hole), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, hole - 1, hole - 1), fill=255)
+    out.paste(av, ((size - hole) // 2, (size - hole) // 2), mask)
+    out.alpha_composite(Image.open(frame_path).convert("RGBA").resize((size, size), Image.LANCZOS))
+    buf = io.BytesIO()
+    out.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
+
+
+async def decorated_avatar(card: dict[str, Any]) -> discord.File | None:
+    """If the card has an avatar decoration, returns the combined picture as an attachment and points
+    card["avatarUrl"] at it. Otherwise (or if anything fails) returns None and the plain avatar is used."""
+    deco = str(card.get("decoration") or "")
+    frame = DECORATIONS / f"{deco}.png"
+    url = card.get("avatarUrl") or ""
+    if not deco or "/" in deco or not frame.is_file() or not url.startswith("http"):
+        return None
+    key = (url, deco)
+    data = _decorated.get(key)
+    if data is None:
+        global _session
+        if _session is None or _session.closed:
+            _session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4))
+        try:
+            async with _session.get(url) as res:
+                if res.status >= 400:
+                    return None
+                raw = await res.read()
+            data = await asyncio.to_thread(_compose, raw, frame)
+        except Exception:  # noqa: BLE001 - a picture problem must never break /card
+            return None
+        if len(_decorated) > 300:
+            _decorated.clear()
+        _decorated[key] = data
+    card["avatarUrl"] = "attachment://avatar.png"
+    return discord.File(io.BytesIO(data), filename="avatar.png")
 
 
 async def close() -> None:

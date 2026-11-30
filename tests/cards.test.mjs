@@ -71,3 +71,13 @@ test('roles keep only well-formed logo IDs; cards fall back to the StaffCard log
   assert.match(html, /src="\/api\/server-logo\/lmx28ecx6sinzxug"/);
   assert.match(html, /bc-mono is-default[^>]*><img class="bc-logo" src="\/logo\.png"/);
 });
+
+test('avatar decorations: only known ones, drawn over the avatar', async () => {
+  const { cleanAppearance, DECORATIONS } = await import('../public/js/shared.mjs');
+  assert.equal(Object.keys(DECORATIONS).length, 10);
+  assert.equal(cleanAppearance({ decoration: 'night-orbit' }).decoration, 'night-orbit');
+  assert.equal(cleanAppearance({ decoration: '../../etc' }).decoration, '');
+  assert.equal(cleanAppearance({}).decoration, '', 'old cards keep no decoration');
+  const html = renderBadge({ ...opts, appearance: { decoration: 'frostbite' }, interactive: true });
+  assert.match(html, /bc-ring has-deco[^]*?<img class="bc-deco" src="\/img\/frames\/frostbite\.webp"/);
+});

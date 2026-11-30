@@ -1051,3 +1051,24 @@ body.dash-page{background:radial-gradient(70% 50% at 70% -10%,rgba(109,61,245,.1
 }
 
 .vouch-cta.linked{outline:2px solid #a78bfa;outline-offset:4px}
+
+/* avatar decorations: the illustrated frame sits over the avatar (its middle is ~68% of the image) */
+.bc .bc-ring.has-deco{background:none!important;padding:0!important;box-shadow:none!important;animation:none!important;outline:0}
+.bc .bc-ring.has-deco{overflow:visible}
+.bc-deco{position:absolute;left:50%;top:50%;width:147%;height:147%;max-width:none;transform:translate(-50%,-50%);pointer-events:none;z-index:1;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+.bc.has-cover .bc-ring.has-deco .bc-avatar{box-shadow:0 0 0 4px var(--plum-2)}
+
+/* dashboard: decoration picker */
+.decos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.deco{position:relative;display:grid;justify-items:center;gap:6px;padding:12px 6px 10px;border-radius:16px;cursor:pointer;text-align:center;
+  background:rgba(255,255,255,.025);border:1px solid var(--line-strong);transition:transform .2s,border-color .2s,background .2s}
+.deco:hover{transform:translateY(-2px);border-color:rgba(167,139,250,.45)}
+.deco input{position:absolute;opacity:0;pointer-events:none}
+.deco:has(input:checked){border-color:#a78bfa;background:rgba(124,77,255,.12);box-shadow:0 0 0 1px #a78bfa,0 14px 30px -16px #7c4dff}
+.deco:has(input:focus-visible){outline:2px solid var(--accent-hi);outline-offset:3px}
+.deco-art{position:relative;display:grid;place-items:center;width:72px;height:72px}
+.deco-av{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#2a1d5e}
+.deco-fr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.deco b{font-size:12px;font-weight:600;line-height:1.25}
+.opts.muted{opacity:.45}

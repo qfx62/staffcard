@@ -115,7 +115,8 @@ export function cleanContent(input = {}) {
     if (!label && !raw) return;
     // Email links: a plain address (or mailto:) becomes mailto:address.
     const email = raw.replace(/^mailto:/i, '');
-    const isMail = (l?.icon === 'email' || /^mailto:/i.test(raw)) && /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email);
+    // A plain address counts as email too (the dashboard shows email links without "mailto:").
+    const isMail = (l?.icon === 'email' || /^mailto:/i.test(raw) || !/^[a-z]+:/i.test(raw)) && /^[^\s@<>"'/:]+@[^\s@<>"'/:]+\.[a-z]{2,}$/i.test(email);
     if (isMail) raw = `mailto:${email}`;
     let ok = isMail;
     if (!ok) try { const u = new URL(raw); ok = u.protocol === 'https:' && !u.username && !u.password; } catch {}
@@ -213,6 +214,13 @@ export const COSMETICS = {
   motion: { sweep: 'Tilt + light sweep', tilt: 'Soft tilt', still: 'Still' },
   layout: { split: 'Split portfolio', compact: 'Compact card', timeline: 'Career timeline' },
 };
+/** Illustrated avatar decorations (public/img/frames, 512x512 with a see-through middle). */
+export const DECORATIONS = {
+  'evergreen-lights': 'Evergreen Lights', frostbite: 'Frostbite', 'violet-glass': 'Violet Glass', 'copper-circuit': 'Copper Circuit',
+  'maple-drift': 'Maple Drift', 'night-orbit': 'Night Orbit', 'koi-current': 'Koi Current', 'cloud-nine': 'Cloud Nine',
+  'ember-forge': 'Ember Forge', afterglow: 'Afterglow',
+};
+export const decorationUrl = (key) => (Object.hasOwn(DECORATIONS, key) ? `/img/frames/${key}.webp` : '');
 const pick = (v, options, fallback) => (Object.hasOwn(options, v) ? v : fallback);
 const pct = (v, fallback = 50) => (Number.isFinite(+v) ? Math.max(0, Math.min(100, Math.round(+v))) : fallback);
 export const isHex = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
@@ -233,6 +241,7 @@ export function cleanAppearance(input = {}) {
       yDesktop: pct(c.yDesktop), yMobile: pct(c.yMobile),
     },
     frame: pick(input?.frame, COSMETICS.frame, 'orbit'),
+    decoration: Object.hasOwn(DECORATIONS, input?.decoration) ? input.decoration : '',
     finish: pick(input?.finish, COSMETICS.finish, 'frosted'),
     motion: pick(input?.motion, COSMETICS.motion, 'sweep'),
     layout: pick(input?.layout, COSMETICS.layout, 'split'),
@@ -427,7 +436,7 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
     ${cover}
     <header class="bc-overview">
       <div class="bc-id">
-        <span class="bc-ring"><img class="bc-avatar" src="${esc(profile.avatarUrl)}" alt="" width="76" height="76"></span>
+        <span class="bc-ring${look.decoration ? ' has-deco' : ''}"><img class="bc-avatar" src="${esc(profile.avatarUrl)}" alt="" width="76" height="76">${look.decoration ? `<img class="bc-deco" src="${decorationUrl(look.decoration)}" alt="" aria-hidden="true">` : ''}</span>
         <div class="bc-who">
           <h1 class="bc-name">${esc(c.displayName || 'Your name')}${verified ? `<span class="bc-verified" title="Has verified roles">${icon('check', 'bc-tick')}</span>` : ''}</h1>
           <p class="bc-handle">@${esc(profile.handle || 'handle')}</p>

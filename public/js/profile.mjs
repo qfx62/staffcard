@@ -1,5 +1,5 @@
 // Public profile page: Share button + "Leave a vouch".
-import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=16';
+import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=18';
 import { play } from './sfx.mjs?v=1';
 wireAvatarFallback();
 

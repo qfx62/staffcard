@@ -8,7 +8,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from ..api import api
-from ..media import fix_avatars
+from ..media import decorated_avatar, fix_avatars
 from ..config import config
 from ..errors import report
 from ..render import card_view, missing_view
@@ -29,12 +29,15 @@ class FindCardButton(discord.ui.DynamicItem[discord.ui.Button], template=r"sc:fi
         try:
             await interaction.response.defer(ephemeral=True, thinking=True)
             card = await api.card(discord_id=interaction.user.id)
+            pic = None
             if card.get("found") and card.get("published"):
-                view = card_view(await fix_avatars(card), vouch_button=False)
+                await fix_avatars(card)
+                pic = await decorated_avatar(card)
+                view = card_view(card, vouch_button=False)
                 view.text("-# Your card. Share the link anywhere you apply.")
             else:
                 view = missing_view(is_self=True, draft=bool(card.get("found")))
-            await respond(interaction, view, ephemeral=True)
+            await respond(interaction, view, ephemeral=True, files=[pic] if pic else [])
         except Exception as exc:  # noqa: BLE001
             await report(interaction, exc, "FindCardButton")
 

@@ -59,6 +59,7 @@ export function cardSummary(acc, req, withVouchAuthors = null) {
     availability: { key: c.availability, label: av.label },
     avatarUrl: img.startsWith('http') ? img : origin + img,
     theme: { key: cleanAppearance(acc.appearance).theme, from: theme.from, via: theme.via, to: theme.to },
+    decoration: cleanAppearance(acc.appearance).decoration || null,
     specialties: c.specialties,
     links: c.links,
     roles: c.roles.map((r) => ({ server: r.server, role: r.role, start: r.start, end: r.end, members: r.members || null,

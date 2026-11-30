@@ -10,7 +10,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from ..api import api
-from ..media import fix_avatars
+from ..media import decorated_avatar, fix_avatars
 from ..config import config
 from ..db import db
 from ..errors import report
@@ -92,16 +92,18 @@ class ApplyButton(discord.ui.DynamicItem[discord.ui.Button], template=r"sc:apply
 
     async def deliver(self, interaction: discord.Interaction, job: dict, card: dict) -> None:
         """Applications channel if set, otherwise a DM to whoever posted the position."""
-        view = card_view(await fix_avatars(card), vouch_button=False, compact=True, timeout=None)
+        await fix_avatars(card)
+        pic = await decorated_avatar(card)
+        view = card_view(card, vouch_button=False, compact=True, timeout=None)
         view.text(f"-# 📥 Application for **{safe(job['title'], 60)}** from {interaction.user.mention}")
         settings = db.settings(int(job["guildId"]))
         channel = interaction.client.get_channel(settings["applications_channel"]) if settings.get("applications_channel") else None
         try:
             if isinstance(channel, discord.TextChannel):
-                await channel.send(view=view, allowed_mentions=discord.AllowedMentions.none())
+                await channel.send(view=view, files=[pic] if pic else [], allowed_mentions=discord.AllowedMentions.none())
                 return
             owner = interaction.client.get_user(int(job["ownerId"])) or await interaction.client.fetch_user(int(job["ownerId"]))
-            await owner.send(view=view)
+            await owner.send(view=view, files=[pic] if pic else [])
         except discord.HTTPException as exc:
             log.info("application for %s could not be delivered: %s", job["id"], exc)
 

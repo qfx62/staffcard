@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=16">
+<link rel="stylesheet" href="/css/app.css?v=18">
 </head>
 <body class="dash-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -201,7 +201,11 @@
           </div>
 
           <div class="panel">
-            <h3>Avatar frame</h3>
+            <h3>Avatar decoration <small>Sits on top of your avatar, on your card and in Discord</small></h3>
+            <div class="decos" id="decos"></div>
+          </div>
+          <div class="panel">
+            <h3>Avatar frame <small id="frameHint">Used when no decoration is picked</small></h3>
             <div class="opts four" data-opt="frame"></div>
           </div>
           <div class="panel">
@@ -307,9 +311,9 @@
 
 <script type="module">
 import {
-  AVAILABILITY, COSMETICS, COVER_PRESETS, DEFAULT_THEME, LIMITS, LINK_ICONS, THEMES, VERIFY_STATES,
-  cleanAppearance, cleanContent, detectLinkIcon, esc, linkIconUrl, renderBadgeBlock, toast, wireAvatarFallback, wireTilt,
-} from '/js/shared.mjs?v=16';
+  AVAILABILITY, COSMETICS, COVER_PRESETS, DECORATIONS, DEFAULT_THEME, LIMITS, LINK_ICONS, THEMES, VERIFY_STATES,
+  cleanAppearance, decorationUrl, cleanContent, detectLinkIcon, esc, linkIconUrl, renderBadgeBlock, toast, wireAvatarFallback, wireTilt,
+} from '/js/shared.mjs?v=18';
 import { enhanceDateInputs } from '/js/datepicker.mjs';
 import { mountLogoField } from '/js/logo-upload.mjs';
 import { isOn as sfxOn, play, setOn as setSfx } from '/js/sfx.mjs';
@@ -383,7 +387,7 @@ function readLook() {
     accent: $('accentOn').checked ? $('accent').value : '',
     cover: { kind: radio('coverKind'), preset: radio('coverPreset'), v: look.cover.v,
       yDesktop: +form.elements.yDesktop.value, yMobile: +form.elements.yMobile.value },
-    frame: radio('frame'), finish: radio('finish'), motion: radio('motion'), layout: radio('layout'),
+    frame: radio('frame'), decoration: radio('decoration') || '', finish: radio('finish'), motion: radio('motion'), layout: radio('layout'),
   });
 }
 
@@ -418,6 +422,8 @@ function syncChrome() {
   document.querySelector('.cover-presets').hidden = radio('coverKind') !== 'gradient';
   $('coverImage').hidden = radio('coverKind') !== 'image';
   $('accent').disabled = !$('accentOn').checked;
+  document.querySelector('[data-opt="frame"]').classList.toggle('muted', !!radio('decoration'));
+  $('frameHint').textContent = radio('decoration') ? 'Hidden while a decoration is on' : 'Used when no decoration is picked';
   updateCrops();
 }
 const changed = () => {
@@ -460,6 +466,15 @@ document.querySelectorAll('[data-opt]').forEach((box) => {
   box.innerHTML = order.map((v) => `<label class="opt"><input type="radio" name="${name}" value="${v}">
     <i class="art ${OPT_ART[name][v]}" aria-hidden="true"><s></s></i><b>${esc(COSMETICS[name][v])}</b>${OPT_HINT[name]?.[v] ? `<small>${esc(OPT_HINT[name][v])}</small>` : ''}</label>`).join('');
 });
+
+/* avatar decorations (previewed with your own avatar) */
+function renderDecos() {
+  const current = radio('decoration') ?? look.decoration ?? '';
+  $('decos').innerHTML = [['', 'None'], ...Object.entries(DECORATIONS)].map(([key, name]) => `
+    <label class="deco"><input type="radio" name="decoration" value="${key}"${key === current ? ' checked' : ''}>
+      <span class="deco-art"><img class="deco-av avatar-fallback" src="${esc(avatarUrl || '/img/default-avatar.png')}" alt="">${key ? `<img class="deco-fr" src="${decorationUrl(key)}" alt="" loading="lazy">` : ''}</span>
+      <b>${esc(name)}</b></label>`).join('');
+}
 
 /* cover image upload + crop previews */
 function updateCrops() {
@@ -553,7 +568,8 @@ function addLink(l = {}) {
     <img src="${linkIconUrl(k === 'auto' ? 'website' : k, 'tile')}" alt="" width="30" height="30"><span>${k === 'auto' ? 'Auto' : esc(LINK_ICONS[k].name)}</span></button>`).join('');
   el.querySelector('[data-k="label"]').value = l.label || '';
   el.querySelector('[data-k="url"]').value = (l.url || '').replace(/^mailto:/i, '');
-  setLinkIcon(el, l.icon && l.icon !== detectLinkIcon(l.url || '') ? l.icon : (l.url ? 'auto' : 'auto'));
+  // Email links keep the Email icon (so the field stays an address); others show "Auto" when the icon matches the URL.
+  setLinkIcon(el, l.icon === 'email' || (l.icon && l.icon !== detectLinkIcon(l.url || '')) ? l.icon : 'auto');
   if (l.pinned) el.classList.add('pinned');
   el.querySelector('.pin').setAttribute('aria-pressed', String(!!l.pinned));
   el.querySelector('.icon-pick').addEventListener('click', (e) => { const b = e.target.closest('[data-icon]'); if (b) { setLinkIcon(el, b.dataset.icon); changed(); } });
@@ -588,10 +604,10 @@ $('avatarFile').addEventListener('change', async (e) => {
     if (!r.ok) throw new Error(data.error || 'Upload failed.');
     me.content.avatarVersion = data.avatarVersion; me.content.avatar = 'custom';
     avatarUrl = data.avatarUrl; $('avatarImg').src = avatarUrl; $('meAvatar').src = avatarUrl;
-    render(); setMsg('Photo updated.', 'ok');
+    renderDecos(); render(); setMsg('Photo updated.', 'ok');
   } catch (err) { setMsg(err.message || "That image couldn't be read.", 'bad'); }
 });
-$('useDiscord').onclick = () => { avatarUrl = discordAvatarUrl; $('avatarImg').src = avatarUrl; changed(); };
+$('useDiscord').onclick = () => { avatarUrl = discordAvatarUrl; $('avatarImg').src = avatarUrl; renderDecos(); changed(); };
 
 /* ---------- Overview ---------- */
 function counts() {
@@ -753,6 +769,7 @@ function init() {
   const setRadio = (name, value) => { const el = form.querySelector(`input[name="${name}"][value="${value}"]`); if (el) el.checked = true; };
   setRadio('theme', look.theme); setRadio('mode', look.mode); setRadio('coverKind', look.cover.kind); setRadio('coverPreset', look.cover.preset);
   for (const k of ['frame', 'finish', 'motion', 'layout']) setRadio(k, look[k]);
+  renderDecos();
   form.elements.yDesktop.value = look.cover.yDesktop; form.elements.yMobile.value = look.cover.yMobile;
   $('accentOn').checked = !!look.accent; if (look.accent) $('accent').value = look.accent;
   for (const k of ['displayName', 'headline', 'bio', 'availability']) form.elements[k].value = c[k] || '';
