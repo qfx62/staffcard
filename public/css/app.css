@@ -1072,3 +1072,9 @@ body.dash-page{background:radial-gradient(70% 50% at 70% -10%,rgba(109,61,245,.1
 .deco-fr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .deco b{font-size:12px;font-weight:600;line-height:1.25}
 .opts.muted{opacity:.45}
+
+/* wave artwork in theme swatches and cover tiles */
+.swatch i.wavy,.cover-preset i.wavy{position:relative;overflow:hidden;background-size:cover}
+.swatch i.wavy::after{display:none}
+.swatch i.wavy svg,.cover-preset i.wavy svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.swatch i.wavy{height:66px;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
