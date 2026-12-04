@@ -6,7 +6,8 @@ import { esc, fmtMonth } from './shared.mjs?v=20';
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = {
-  queue: ['Review queue', 'Vouches and staff roles waiting for the team.'],
+  vouches: ['Vouches', 'Vouches waiting for review. Approve the ones from people who really worked together.'],
+  roles: ['Roles', 'Staff roles waiting for review. Confirm each one with its server.'],
   'all-vouches': ['All vouches', 'Every approved, rejected and removed vouch. Admins only.'],
   accounts: ['Accounts', 'Everyone who has signed in to StaffCard. Admins only.'],
   reports: ['Reports', 'Cards people reported.'],
@@ -21,7 +22,7 @@ const REASONS = {
 
 const state = {
   perms: {}, view: null, queue: { roles: [], vouches: [] }, sel: null, checked: new Set(), notes: new Map(), busy: false,
-  tab: 'all', search: '', sort: 'oldest', mode: null, detailOpen: false, criteria: false,
+  tab: 'vouches', search: '', sort: 'oldest', mode: null, detailOpen: false, criteria: false,
   all: null, vTab: 'approved', open: null, accounts: null, aFilter: 'all', account: null,
   reports: null, rFilter: 'open', listings: null, lFilter: 'pending', spotlight: null, counts: {},
 };
@@ -89,35 +90,36 @@ const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.ta
 function setCount(name, n) {
   state.counts[name] = n;
   const b = document.querySelector(`[data-count="${name}"]`);
-  if (b) { b.textContent = n ? String(n) : ''; b.classList.toggle('hot', n > 0 && name === 'queue'); }
+  if (b) { b.textContent = n ? String(n) : ''; b.classList.toggle('hot', n > 0 && isQueue(name)); }
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('queue/')) { // links from the Discord bot: #queue/role/... or #queue/vouch/...
-    state.sel = h; state.tab = 'all'; state.detailOpen = true;
-    return show('queue');
+    state.sel = h; state.detailOpen = true;
+    return show(h.startsWith('queue/role/') ? 'roles' : 'vouches');
   }
-  if (h === 'roles' || h === 'vouches') { state.tab = h; return show('queue'); } // older links
+  if (h === 'queue') return show('vouches'); // older link
   if (h.startsWith('account/')) { show('accounts', true); return openAccount(h.slice(8)); }
   closeDrawer(true);
   show(VIEWS[h] && allowed(h) ? h : defaultView());
 }
-const allowed = (v) => (v === 'queue' ? state.perms.verify : state.perms.admin);
-const defaultView = () => (state.perms.verify ? 'queue' : 'accounts');
+const isQueue = (v) => v === 'vouches' || v === 'roles';
+const allowed = (v) => (isQueue(v) ? state.perms.verify : state.perms.admin);
+const defaultView = () => (state.perms.verify ? 'vouches' : 'accounts');
 function go(view) { if (location.hash.slice(1) === view) route(); else location.hash = view; }
 
 function show(view, keepDrawer = false) {
   if (!allowed(view)) view = defaultView();
   state.view = view;
   if (!keepDrawer) closeDrawer(true);
-  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== `view-${view}`;
+  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== `view-${isQueue(view) ? 'queue' : view}`;
   for (const b of document.querySelectorAll('#nav [data-view]')) {
     if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   $('title').textContent = VIEWS[view][0]; $('subtitle').textContent = VIEWS[view][1];
   document.title = `${VIEWS[view][0]} · StaffCard admin`;
   $('side').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false');
-  if (view === 'queue') { state.checked.clear(); renderQueue('in'); }
+  if (isQueue(view)) { state.tab = view; state.mode = null; state.checked.clear(); renderQueue('in'); }
   else LOADERS[view]?.().catch(fail);
 }
 
@@ -158,14 +160,11 @@ async function loadQueue() {
   const d = await api('queue');
   state.queue = { roles: d.roles, vouches: d.vouches };
   updateCounts();
-  if (state.view === 'queue') renderQueue();
+  if (isQueue(state.view)) renderQueue();
 }
 function updateCounts() {
   const v = state.queue.vouches.length, r = state.queue.roles.length;
-  setCount('queue', v + r);
-  for (const [k, n] of [['all', v + r], ['vouches', v], ['roles', r]]) {
-    const b = document.querySelector(`[data-tabcount="${k}"]`); if (b) b.textContent = n;
-  }
+  setCount('vouches', v); setCount('roles', r);
 }
 
 function queueRow(it) {
@@ -191,7 +190,6 @@ function renderQueue(anim = null) {
   const list = items();
   if (state.sel && !allItems().some((i) => i.key === state.sel)) state.sel = null;
   if (!state.sel || !list.some((i) => i.key === state.sel)) state.sel = list[0]?.key || null;
-  for (const b of $('qTabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
   renderList();
   renderDetail(anim);
   $('inbox').classList.toggle('detail-open', !!state.detailOpen && !!current());
@@ -274,9 +272,9 @@ function renderDetail(anim = null) {
   const it = current();
   const el = $('qDetail');
   if (!it) {
-    const total = allItems().length;
+    const total = items().length;
     el.innerHTML = `<div class="cleared${anim ? ' dt-in' : ''}"><span class="cleared-mark"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
-      <b>${total ? 'Pick a review' : 'Queue cleared'}</b><p>${total ? 'Choose an item on the left.' : 'Nothing is waiting. New vouches and roles show up here.'}</p></div>`;
+      <b>${total ? 'Pick a review' : 'Queue cleared'}</b><p>${total ? 'Choose an item on the left.' : `No ${state.tab === 'roles' ? 'roles' : 'vouches'} waiting. New ones show up here.`}</p></div>`;
     return;
   }
   const kind = isVouch(it) ? 'vouch' : 'role';
@@ -375,10 +373,6 @@ function move(step) {
   document.querySelector(`.q-item[data-key="${CSS.escape(state.sel)}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
-$('qTabs').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-tab]'); if (!b || state.busy) return;
-  state.tab = b.dataset.tab; state.mode = null; renderQueue('in');
-});
 $('qSearch').addEventListener('input', (e) => { state.search = e.target.value; renderQueue(); });
 $('qSort').addEventListener('change', (e) => { state.sort = e.target.value; renderQueue(); });
 $('qList').addEventListener('click', (e) => {
@@ -423,7 +417,7 @@ $('bulk').addEventListener('click', async (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('drawer').hidden) { location.hash = 'accounts'; return; }
-  if (state.view !== 'queue' || e.metaKey || e.ctrlKey || e.altKey || $('ask').open) return;
+  if (!isQueue(state.view) || e.metaKey || e.ctrlKey || e.altKey || $('ask').open) return;
   if (e.key === 'Escape' && state.mode === 'reject') { state.mode = null; renderDetail(); return; }
   if (e.key === 'Escape' && state.detailOpen) { state.detailOpen = false; $('inbox').classList.remove('detail-open'); return; }
   if (typing()) return;
@@ -738,7 +732,7 @@ const LOADERS = { 'all-vouches': loadAllVouches, accounts: loadAccounts, reports
 $('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); });
 $('reload').addEventListener('click', async () => {
   const b = $('reload'); b.disabled = true;
-  try { if (state.view === 'queue') await loadQueue(); else await LOADERS[state.view]?.(); toast('Up to date.'); }
+  try { if (isQueue(state.view)) await loadQueue(); else await LOADERS[state.view]?.(); toast('Up to date.'); }
   catch (e) { fail(e); } finally { b.disabled = false; }
 });
 $('menuBtn').addEventListener('click', () => { const open = $('side').classList.toggle('open'); $('menuBtn').setAttribute('aria-expanded', String(open)); });

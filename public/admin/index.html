@@ -38,7 +38,8 @@
     </div>
     <nav class="nav" id="nav" aria-label="Sections">
       <p class="nav-h">Verification</p>
-      <button type="button" data-view="queue" data-need="verify"><svg><use href="#i-vouch"/></svg>Review queue<b data-count="queue"></b></button>
+      <button type="button" data-view="vouches" data-need="verify"><svg><use href="#i-vouch"/></svg>Vouches<b data-count="vouches"></b></button>
+      <button type="button" data-view="roles" data-need="verify"><svg><use href="#i-role"/></svg>Roles<b data-count="roles"></b></button>
       <p class="nav-h" data-need="admin">Records</p>
       <button type="button" data-view="all-vouches" data-need="admin"><svg><use href="#i-archive"/></svg>All vouches</button>
       <button type="button" data-view="accounts" data-need="admin"><svg><use href="#i-users"/></svg>Accounts</button>
@@ -67,11 +68,6 @@
       <div class="inbox" id="inbox">
         <div class="ib-list">
           <div class="ib-head">
-            <div class="ib-tabs" role="tablist" id="qTabs" aria-label="Show">
-              <button type="button" role="tab" data-tab="all" aria-selected="true">All <b data-tabcount="all">0</b></button>
-              <button type="button" role="tab" data-tab="vouches" aria-selected="false">Vouches <b data-tabcount="vouches">0</b></button>
-              <button type="button" role="tab" data-tab="roles" aria-selected="false">Roles <b data-tabcount="roles">0</b></button>
-            </div>
             <div class="ib-tools">
               <label class="search"><svg><use href="#i-search"/></svg><input id="qSearch" type="search" placeholder="Search" autocomplete="off" aria-label="Search the queue"></label>
               <label class="ib-sort"><span class="sr">Sort</span><select id="qSort"><option value="oldest">Oldest first</option><option value="newest">Newest first</option><option value="flagged">Flagged first</option></select></label>
@@ -167,6 +163,6 @@
 </dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script type="module" src="/js/admin.mjs?v=7"></script>
+<script type="module" src="/js/admin.mjs?v=8"></script>
 </body>
 </html>
