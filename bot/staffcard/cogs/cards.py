@@ -1,18 +1,30 @@
 """/card, /check and the "View StaffCard" right-click menu."""
 from __future__ import annotations
 
+import io
+
 import discord
 from discord import app_commands
 from discord.ext import commands
 
 from ..api import api
+from ..card_image import card_image
 from ..media import decorated_avatar, fix_avatars
 from ..render import card_view, missing_view
-from ..ui import respond
+from ..ui import Card, hex_color, link_button, respond
+from ..vouching import VouchButton
+
+
+def picture_view(card: dict, *, vouch_button: bool) -> Card:
+    """/card as a picture of the card with "Open card" (and "Vouch") underneath."""
+    view = Card(color=hex_color(card["theme"]["via"]))
+    alt = f"StaffCard of {card['displayName']} (@{card['handle']}): {card['verifiedRoles']} verified roles, {card['vouches']['count']} vouches"
+    view.container.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem("attachment://staffcard.png", description=alt[:1000])))
+    return view.row(link_button("Open card", card["url"], "🪪"), VouchButton(int(card["discordId"])) if vouch_button else None)
 
 
 async def show_card(interaction: discord.Interaction, user: discord.abc.User | None, *, handle: str | None = None,
-                    compact: bool = False, ephemeral: bool = False) -> None:
+                    compact: bool = False, ephemeral: bool = False, picture: bool = False) -> None:
     await interaction.response.defer(ephemeral=ephemeral, thinking=True)
     if handle:
         card = await api.card(handle=handle.lstrip("@").strip())
@@ -26,6 +38,12 @@ async def show_card(interaction: discord.Interaction, user: discord.abc.User | N
         await respond(interaction, missing_view(is_self=is_self, name=name, draft=bool(card.get("found"))), ephemeral=ephemeral)
         return
     await fix_avatars(card)
+    if picture:  # the drawn card; if it can't be drawn, the text card below is sent instead
+        png = await card_image(card)
+        if png:
+            await respond(interaction, picture_view(card, vouch_button=not is_self), ephemeral=ephemeral,
+                          files=[discord.File(io.BytesIO(png), filename="staffcard.png")])
+            return
     pic = await decorated_avatar(card)
     await respond(interaction, card_view(card, compact=compact, vouch_button=not is_self), ephemeral=ephemeral, files=[pic] if pic else [])
 
@@ -43,7 +61,7 @@ class Cards(commands.Cog):
     @app_commands.describe(user="Whose card to show", handle="Or look up a StaffCard handle, e.g. nova")
     @app_commands.checks.cooldown(1, 4)
     async def card(self, interaction: discord.Interaction, user: discord.User | None = None, handle: str | None = None) -> None:
-        await show_card(interaction, user, handle=handle)
+        await show_card(interaction, user, handle=handle, picture=True)
 
     @app_commands.command(name="check", description="Private recruiter check: verified roles, vouches and rating.")
     @app_commands.describe(user="The applicant to check")

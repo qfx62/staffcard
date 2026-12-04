@@ -1,0 +1,2 @@
+Inter (https://github.com/rsms/inter) is © The Inter Project Authors and is licensed under the
+SIL Open Font License, Version 1.1 (https://openfontlicense.org). The files here come from Google Fonts.

@@ -113,6 +113,14 @@ async def decorated_avatar(card: dict[str, Any]) -> discord.File | None:
     return discord.File(io.BytesIO(data), filename="avatar.png")
 
 
+async def session() -> aiohttp.ClientSession:
+    """The shared download session (also used for the /card picture)."""
+    global _session
+    if _session is None or _session.closed:
+        _session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4))
+    return _session
+
+
 async def close() -> None:
     if _session and not _session.closed:
         await _session.close()
