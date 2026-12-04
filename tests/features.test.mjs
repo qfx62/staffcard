@@ -64,9 +64,10 @@ test('handles: dashboard-like and impersonating names are blocked, old ones stil
 
 test('team roles decide what the dashboard shows', async () => {
   assert.equal((await adminCall('me', { id: '555' })).status, 403);
-  assert.deepEqual((await adminCall('me', { id: '900' })).body.perms, { admin: true, staff: true, verify: true, any: true });
-  assert.deepEqual((await adminCall('me', { id: '901' })).body.perms, { admin: false, staff: true, verify: false, any: true });
-  assert.equal((await adminCall('reports', { id: '901' })).status, 403);
+  assert.deepEqual((await adminCall('me', { id: '900' })).body.perms, { admin: true, verify: true, any: true });
+  assert.equal((await adminCall('me', { id: '901' })).status, 403); // Staff role: tickets in Discord, no website access
+  assert.deepEqual((await adminCall('me', { id: '902' })).body.perms, { admin: false, verify: true, any: true });
+  assert.equal((await adminCall('listings', { id: '902' })).status, 403);
   assert.equal((await adminCall('reports', { id: '902' })).status, 403);
   assert.equal((await adminCall('reports', { id: '900' })).status, 200);
 });
@@ -79,13 +80,11 @@ test('vouch decisions notify the author and the card owner', async () => {
   assert.equal(n.unread, 1);
   assert.match(n.items[0].title, /left you a vouch/);
 
-  const q = (await adminCall('queue', { id: '902' })).body; // verification team: no vouches
-  assert.equal(q.vouches.length, 0);
-  const sq = (await adminCall('queue', { id: '901' })).body;
+  assert.equal((await adminCall('queue', { id: '901' })).status, 403);
+  const sq = (await adminCall('queue', { id: '902' })).body; // Verification Team: roles and vouches
   assert.equal(sq.vouches.length, 1);
   assert.ok(Array.isArray(sq.vouches[0].context.flags));
-  assert.equal((await adminCall('review', { id: '902', method: 'POST', body: { key: sq.vouches[0].key, decision: 'approve' } })).status, 409);
-  assert.equal((await adminCall('review', { id: '901', method: 'POST', body: { key: sq.vouches[0].key, decision: 'approve' } })).status, 200);
+  assert.equal((await adminCall('review', { id: '902', method: 'POST', body: { key: sq.vouches[0].key, decision: 'approve' } })).status, 200);
 
   n = (await call(notifications, '/api/notifications', { id: '100' })).body;
   assert.match(n.items[0].title, /Kai vouched for you/);
@@ -97,8 +96,8 @@ test('vouch decisions notify the author and the card owner', async () => {
   // Rejected vouches tell the author why.
   await makeCard('102', 'zed', 'Zed');
   await call(vouch, '/api/vouch', { method: 'POST', id: '102', body: { handle: 'nova', rating: 4, text: 'Solid work on our events team last year.' } });
-  const key = (await adminCall('queue', { id: '901' })).body.vouches[0].key;
-  const bulk = await adminCall('review-bulk', { id: '901', method: 'POST', body: { keys: [key], decision: 'reject', note: 'Too vague' } });
+  const key = (await adminCall('queue', { id: '902' })).body.vouches[0].key;
+  const bulk = await adminCall('review-bulk', { id: '902', method: 'POST', body: { keys: [key], decision: 'reject', note: 'Too vague' } });
   assert.equal(bulk.body.done, 1);
   const z = (await call(notifications, '/api/notifications', { id: '102' })).body;
   assert.match(z.items[0].title, /wasn't approved/);
@@ -140,7 +139,7 @@ test('explore: listings need a permanent invite and review, featured goes first'
   assert.equal((await exploreCall('servers')).body.servers.length, 0); // not live before review
 
   assert.equal((await adminCall('listing', { id: '902', method: 'POST', body: { id: '7777', action: 'approve' } })).status, 403);
-  assert.equal((await adminCall('listing', { id: '901', method: 'POST', body: { id: '7777', action: 'approve' } })).status, 200);
+  assert.equal((await adminCall('listing', { id: '900', method: 'POST', body: { id: '7777', action: 'approve' } })).status, 200);
   const live = (await exploreCall('servers')).body.servers;
   assert.equal(live.length, 1);
   assert.equal(live[0].members, 5200);
@@ -151,7 +150,7 @@ test('explore: listings need a permanent invite and review, featured goes first'
   const fr = await exploreCall('feature-request', { method: 'POST', id: '101', body: { kind: 'server', guildId: '7777', months: 2 } });
   assert.equal(fr.status, 200);
   assert.equal((await exploreCall('feature-request', { method: 'POST', id: '101', body: { kind: 'server', guildId: '7777', months: 1 } })).status, 409);
-  assert.equal((await adminCall('listing', { id: '901', method: 'POST', body: { id: '7777', action: 'feature' } })).status, 403); // staff can't feature
+  assert.equal((await adminCall('listing', { id: '902', method: 'POST', body: { id: '7777', action: 'feature' } })).status, 403); // only admins feature
   const reqs = (await adminCall('featured', { id: '900' })).body.requests;
   assert.equal((await adminCall('feature-request', { id: '900', method: 'POST', body: { id: reqs[0].id, action: 'activate' } })).status, 200);
   assert.equal((await exploreCall('servers')).body.servers[0].featured, true);

@@ -1,13 +1,13 @@
 // StaffCard team dashboard API: /api/admin/<action>. Access comes from Discord roles (see perms.mjs).
 //
 //   GET  me                                         what this person may do
-//   GET  queue                                      roles (verify) and vouches (staff) waiting, with context on each vouch
+//   GET  queue                                      roles and vouches waiting (Verification Team), with context on each vouch
 //   POST review {key, decision, note}               approve | reject one item
 //   POST review-bulk {keys, decision, note}         the same for many items
 //   GET  vouches?handle=                            a card's approved vouches (admin)
 //   POST remove-vouch {handle, vouchId, note}       take an approved vouch off a card (admin)
-//   GET  listings                                   server listings by status (staff)
-//   POST listing {id, action, note, days}           approve | reject | remove | feature | unfeature (feature: admin)
+//   GET  listings                                   server listings by status (admin)
+//   POST listing {id, action, note, days}           approve | reject | remove | feature | unfeature (admin)
 //   GET  reports                                    open and recent reports (admin)
 //   POST report {id, action, note}                  dismiss | resolve | suspend (admin)
 //   GET  featured                                   featured cards, servers and open requests (admin)
@@ -90,7 +90,7 @@ export default async (req, context) => {
     const items = await s.list('queue/', { limit: 5000 });
     const withLink = (v) => ({ ...v, url: v.handle || v.targetHandle ? urlFor(v.handle || v.targetHandle, req) : null });
     const roles = p.verify ? items.filter((i) => i.value.kind === 'role').map((i) => ({ key: i.key, ...withLink(i.value) })) : [];
-    const vouches = p.staff ? await vouchContext(items.filter((i) => i.value.kind === 'vouch').map((i) => ({ key: i.key, ...withLink(i.value) })), s) : [];
+    const vouches = p.verify ? await vouchContext(items.filter((i) => i.value.kind === 'vouch').map((i) => ({ key: i.key, ...withLink(i.value) })), s) : [];
     return json({ roles, vouches, origin: siteConfig(req).origin });
   }
 
@@ -137,7 +137,7 @@ export default async (req, context) => {
 
   /* ---------------- server listings ---------------- */
   if (action === 'listings' && req.method === 'GET') {
-    const denied = need('staff'); if (denied) return denied;
+    const denied = need('admin'); if (denied) return denied;
     const rows = (await s.list('listings/', { limit: 5000 })).map((r) => r.value);
     const owners = new Map();
     for (const l of rows) if (!owners.has(l.ownerId)) { const u = await s.get(`users/${l.ownerId}`, { type: 'json' }); owners.set(l.ownerId, u ? { username: u.discordUsername, handle: u.status === 'published' ? u.handle : null } : null); }
@@ -146,7 +146,7 @@ export default async (req, context) => {
     return json({ listings: rows.map(out).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)) });
   }
   if (action === 'listing' && req.method === 'POST') {
-    const denied = need('staff'); if (denied) return denied;
+    const denied = need('admin'); if (denied) return denied;
     const key = `listings/${String(body.id || '').replace(/\D/g, '')}`;
     const l = await s.get(key, { type: 'json' });
     if (!l) return fail(404, 'That listing is gone.');
@@ -163,8 +163,7 @@ export default async (req, context) => {
       await log(me, 'listing-remove', { guildName: l.guildName, note });
       return json({ ok: true });
     } else if (body.action === 'feature' || body.action === 'unfeature') {
-      const denied2 = need('admin'); if (denied2) return denied2;
-      if (body.action === 'feature') {
+            if (body.action === 'feature') {
         const days = Math.min(400, Math.max(1, Math.round(+body.days || 30)));
         l.featuredUntil = new Date(Math.max(Date.now(), Date.parse(l.featuredUntil) || 0) + days * DAY).toISOString();
         await notify(l.ownerId, { kind: 'featured', title: `${l.guildName} is featured on Explore`, text: `Until ${l.featuredUntil.slice(0, 10)}.`, link: '/explore/?tab=servers' });

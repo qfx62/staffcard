@@ -1,8 +1,8 @@
 // Who may use the StaffCard dashboard (/admin/), decided by roles in the StaffCard Discord server.
 //
-//   admin   everything: reports, featured spots, suspending cards, removing vouches, history
-//   staff   vouches and server listings
-//   verify  role verification (the Verification Team)
+//   admin   everything: the review queue plus server listings, reports, featured spots, cards, history
+//   verify  the review queue: role verification and vouches (the Verification Team)
+// The Staff role has no website access: staff handle tickets in Discord.
 //
 // The site asks Discord for the member's roles with the card bot's token (DISCORD_BOT_TOKEN) in the
 // servers in STAFFCARD_GUILD_ID (main + staff Discord), and remembers the answer for 5 minutes. People listed in STAFF_DISCORD_IDS
@@ -11,11 +11,10 @@ import { env, store } from './server.mjs';
 
 export const ROLE_IDS = {
   admin: '1576683753856835704',
-  staff: '1576683940536787026',
   verify: '1576683822106411119',
 };
 const CACHE_MS = 5 * 60_000;
-const NONE = Object.freeze({ admin: false, staff: false, verify: false, any: false });
+const NONE = Object.freeze({ admin: false, verify: false, any: false });
 
 const list = (k) => String(env(k)).split(/[\s,]+/).filter(Boolean);
 const roleId = (name) => env(`ROLE_${name.toUpperCase()}_ID`, ROLE_IDS[name]);
@@ -46,16 +45,15 @@ async function memberRoles(id) {
   return [...roles];
 }
 
-/** { admin, staff, verify, any } for a Discord ID. */
+/** { admin, verify, any } for a Discord ID. */
 export async function perms(id) {
   if (!id) return NONE;
-  if (list('STAFF_DISCORD_IDS').includes(id)) return { admin: true, staff: true, verify: true, any: true };
+  if (list('STAFF_DISCORD_IDS').includes(id)) return { admin: true, verify: true, any: true };
   const roles = await memberRoles(id);
   const admin = roles.includes(roleId('admin'));
-  const staff = admin || roles.includes(roleId('staff'));
   const verify = admin || roles.includes(roleId('verify'));
-  return { admin, staff, verify, any: admin || staff || verify };
+  return { admin, verify, any: verify };
 }
 
 /** Which permission a review queue item needs. */
-export const needFor = (kind) => (kind === 'role' ? 'verify' : 'staff');
+export const needFor = () => 'verify';

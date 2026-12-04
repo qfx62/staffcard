@@ -252,7 +252,7 @@ function renderListings() {
       ${l.status === 'live' ? `<p class="adm-facts">Live until ${day(l.expiresAt)}${l.featuredUntil ? ` · featured until ${day(l.featuredUntil)}` : ''}</p>` : ''}${l.note ? `<p class="adm-facts">Note: ${esc(l.note)}</p>` : ''}
       <div class="review-decision"><label><span class="sr">Note</span><input maxlength="300" placeholder="Note to the owner (optional)"></label>
         ${l.status !== 'live' ? '<button type="button" class="review-button reject" data-act="reject">Reject</button><button type="button" class="review-button approve" data-act="approve">Approve</button>' : ''}
-        ${l.status === 'live' && perms.admin ? `<button type="button" class="review-button" data-act="${l.featured ? 'unfeature' : 'feature'}">${l.featured ? 'Stop featuring' : '★ Feature 30 days'}</button>` : ''}
+        ${l.status === 'live' ? `<button type="button" class="review-button" data-act="${l.featured ? 'unfeature' : 'feature'}">${l.featured ? 'Stop featuring' : '★ Feature 30 days'}</button>` : ''}
         <button type="button" class="review-button reject" data-act="remove">Remove</button></div></div>
   </article>`).join('') : `<div class="review-empty">${icon('check')}<strong>Nothing here</strong>No listings with this status.</div>`;
 }
@@ -412,19 +412,16 @@ async function start() {
     perms = me.perms;
   } catch (e) {
     if (e.status === 401) showState('Sign in to the team dashboard', 'Use the Discord account that has your StaffCard team role.', '<br><a class="review-button approve" href="/api/auth/login?next=/admin/">Sign in with Discord</a>');
-    else if (e.status === 403) showState('Team access required', 'This Discord account doesn’t have the Admin, Staff or Verification Team role in the StaffCard server. If you just got the role, wait a few minutes and refresh.');
+    else if (e.status === 403) showState('Team access required', 'This Discord account doesn’t have the Admin or Verification Team role in the StaffCard server. If you just got the role, wait a few minutes and refresh.');
     else showState('Could not load the dashboard', 'Try again in a moment.', '<br><button type="button" class="review-button" onclick="location.reload()">Try again</button>');
     return;
   }
   for (const el of nav.querySelectorAll('[data-need]')) el.hidden = !perms[el.dataset.need];
-  $('navMe').textContent = [perms.admin && 'Admin', !perms.admin && perms.staff && 'Staff', !perms.admin && perms.verify && 'Verification Team'].filter(Boolean).join(' · ');
-  if (!perms.verify && perms.staff) filter = 'vouches';
-  if (perms.verify && !perms.staff) filter = 'roles';
+  $('navMe').textContent = perms.admin ? 'Admin' : 'Verification Team';
   ready = true;
   status.hidden = true; nav.hidden = false; refresh.hidden = false;
   // Badge counts for the other pages, in the background.
-  if (perms.staff) loadListings().catch(() => {});
-  if (perms.admin) { loadReports().catch(() => {}); loadFeatured().catch(() => {}); }
+  if (perms.admin) { loadListings().catch(() => {}); loadReports().catch(() => {}); loadFeatured().catch(() => {}); }
   const fromHash = location.hash.slice(1);
   await show(PAGES[fromHash] && nav.querySelector(`[data-page="${fromHash}"]:not([hidden])`) ? fromHash : 'reviews');
 }
