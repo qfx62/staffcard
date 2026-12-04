@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=22">
+<link rel="stylesheet" href="/css/app.css?v=23">
 </head>
 <body class="dash-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -212,10 +212,6 @@
             <div class="decos" id="decos"></div>
           </div>
           <div class="panel">
-            <h3>Avatar frame <small id="frameHint">Used when no decoration is picked</small></h3>
-            <div class="opts four" data-opt="frame"></div>
-          </div>
-          <div class="panel">
             <h3>Card finish</h3>
             <div class="opts three" data-opt="finish"></div>
           </div>
@@ -332,7 +328,7 @@
 import {
   AVAILABILITY, COSMETICS, COVER_PRESETS, DECORATIONS, DEFAULT_THEME, LIMITS, LINK_ICONS, THEMES, VERIFY_STATES,
   cleanAppearance, decorationUrl, cleanContent, detectLinkIcon, esc, linkIconUrl, renderBadgeBlock, toast, wireAvatarFallback, wireTilt,
-} from '/js/shared.mjs?v=19';
+} from '/js/shared.mjs?v=20';
 import { enhanceDateInputs } from '/js/datepicker.mjs';
 import { mountLogoField } from '/js/logo-upload.mjs';
 import { mountBell } from '/js/bell.mjs?v=1';
@@ -349,7 +345,7 @@ let me, dirty = false, avatarUrl, discordAvatarUrl, tags = [], look = cleanAppea
 const VIEWS = {
   overview: ['Overview', 'Your card at a glance'],
   card: ['My StaffCard', 'Bio, main role, skills, availability and links'],
-  customize: ['Customize', 'Cover, theme, avatar frame and effects'],
+  customize: ['Customize', 'Cover, theme, decorations and effects'],
   history: ['Staff History', 'Past and current server roles'],
   vouches: ['Vouches', 'What people say about working with you'],
   settings: ['Settings', 'Your link, preferences and account'],
@@ -408,7 +404,7 @@ function readLook() {
     accent: $('accentOn').checked ? $('accent').value : '',
     cover: { kind: radio('coverKind'), preset: radio('coverPreset'), v: look.cover.v,
       yDesktop: +form.elements.yDesktop.value, yMobile: +form.elements.yMobile.value },
-    frame: radio('frame'), decoration: radio('decoration') || '', finish: radio('finish'), motion: radio('motion'), layout: radio('layout'),
+    decoration: radio('decoration') || '', finish: radio('finish'), motion: radio('motion'), layout: radio('layout'),
   });
 }
 
@@ -444,7 +440,6 @@ function syncChrome() {
   $('coverImage').hidden = radio('coverKind') !== 'image';
   $('accent').disabled = !$('accentOn').checked;
   document.querySelector('[data-opt="frame"]').classList.toggle('muted', !!radio('decoration'));
-  $('frameHint').textContent = radio('decoration') ? 'Hidden while a decoration is on' : 'Used when no decoration is picked';
   updateCrops();
 }
 const changed = () => {
@@ -498,7 +493,6 @@ $('accentDots').addEventListener('click', (e) => {
   $('accentOn').checked = true; $('accent').value = b.dataset.accent; changed();
 });
 const OPT_ART = {
-  frame: { orbit: 'fr-orbit', ring: 'fr-ring', glow: 'fr-glow', glass: 'fr-glass' },
   finish: { frosted: 'fi-frosted', matte: 'fi-matte', holo: 'fi-holo' },
   motion: { still: 'mo-still', tilt: 'mo-tilt', sweep: 'mo-sweep' },
   layout: { split: 'la-split', compact: 'la-compact', timeline: 'la-timeline' },
@@ -865,7 +859,7 @@ function init() {
   look = cleanAppearance(me.appearance);
   const setRadio = (name, value) => { const el = form.querySelector(`input[name="${name}"][value="${value}"]`); if (el) el.checked = true; };
   setRadio('theme', look.theme); setRadio('mode', look.mode); setRadio('coverKind', look.cover.kind); setRadio('coverPreset', look.cover.preset);
-  for (const k of ['frame', 'finish', 'motion', 'layout']) setRadio(k, look[k]);
+  for (const k of ['finish', 'motion', 'layout']) setRadio(k, look[k]);
   renderDecos(); syncThemeCover();
   form.elements.yDesktop.value = look.cover.yDesktop; form.elements.yMobile.value = look.cover.yMobile;
   $('accentOn').checked = !!look.accent; if (look.accent) $('accent').value = look.accent;

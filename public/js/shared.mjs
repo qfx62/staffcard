@@ -432,12 +432,13 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
 
   // Public cards show the first few items; "View all" opens a pop-up with every role / vouch (see renderDetails).
   const compact = look.layout === 'compact';
-  const ROLE_LIMIT = interactive ? (compact ? 2 : look.layout === 'timeline' ? 4 : 3) : Infinity;
+  const timeline = look.layout === 'timeline';
+  const ROLE_LIMIT = interactive ? (compact ? 2 : timeline ? 5 : 3) : Infinity;
   const VOUCH_LIMIT = interactive ? (compact ? 2 : 3) : 4;
   const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   const viewAll = (dlg, n, what) => (interactive && n > 0 ? `<button type="button" class="bc-all" data-open="${dlg}">View all ${n} ${what}${arrow}</button>` : '');
   const roles = c.roles.length
-    ? `<ul class="bc-list bc-timeline">${c.roles.slice(0, ROLE_LIMIT).map((r) => roleItem(r, states[r.id])).join('')}</ul>${viewAll('rolesDlg', c.roles.length, c.roles.length === 1 ? 'server' : 'servers')}`
+    ? `<ul class="bc-list bc-timeline">${c.roles.slice(0, ROLE_LIMIT).map((r) => roleItem(r, states[r.id], { dated: timeline })).join('')}</ul>${viewAll('rolesDlg', c.roles.length, c.roles.length === 1 ? 'server' : 'servers')}`
     : `<p class="bc-empty">No roles yet. Roles you add appear here and show <b>Verified</b> once StaffCard confirms them with the server.</p>`;
 
   const ordered = [...approved, ...allVouches.filter((v) => v.imported)];
@@ -455,9 +456,24 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
       <svg class="bc-show-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>` : '';
   const others = c.links.filter((l) => l !== showcase);
   const links = others.length ? `<footer class="bc-links">${others.map((l) => `<a class="bc-link" ${linkAttrs(l)}>${linkIcon(l, 'bc-link-ico')}<span>${esc(l.label || LINK_ICONS[l.icon]?.name || 'Link')}</span></a>`).join('')}</footer>` : '';
+  const aboutSec = `<section class="bc-sec">
+      <h2>${icon('about')}About</h2>
+      ${c.bio ? `<p class="bc-bio"${interactive ? ' data-clamp' : ''}>${esc(c.bio).replace(/\n/g, '<br>')}</p>` : `<p class="bc-empty">No bio yet.</p>`}
+      ${c.specialties.length ? `<ul class="chips">${c.specialties.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+    </section>`;
+  // Career timeline: staff history comes first, full width, with the dates down the left of the line.
+  const exp = fmtDuration(c.roles.reduce((n, r) => n + roleMonths(r.start, r.end), 0));
+  const historySec = `<section class="bc-sec${timeline ? ' bc-tl' : ''}">
+        <h2>${icon('role')}${timeline ? 'Career timeline' : 'Staff history'}<span>${timeline && exp ? `${exp} · ` : ''}${verified} of ${c.roles.length} verified</span></h2>
+        ${roles}
+      </section>`;
+  const vouchSec = `<section class="bc-sec">
+        <h2>${icon('vouch')}Vouches<span>${rating ? `<b class="bc-h-rate">${rating.toFixed(1)}</b>${stars(Math.round(rating))}` : `${approved.length}`}</span></h2>
+        ${vouchList}
+      </section>`;
   const cover = look.cover.kind === 'none' ? '' : `<div class="bc-cover" style="${coverStyle(look, profile.coverUrl)}" aria-hidden="true"></div>`;
 
-  return `<article class="bc${cover ? ' has-cover' : ''}" data-theme="${a.theme}" data-mode="${look.mode}" data-frame="${look.frame}" data-finish="${look.finish}" data-motion="${look.motion}" data-layout="${look.layout}" style="${themeStyle(a.theme, look)}" aria-label="${esc(c.displayName)}'s StaffCard">
+  return `<article class="bc${cover ? ' has-cover' : ''}" data-theme="${a.theme}" data-mode="${look.mode}" data-finish="${look.finish}" data-motion="${look.motion}" data-layout="${look.layout}" style="${themeStyle(a.theme, look)}" aria-label="${esc(c.displayName)}'s StaffCard">
     ${cover}
     <header class="bc-overview">
       <div class="bc-id">
@@ -478,22 +494,11 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
       ${showcaseHtml}
     </header>
 
-    <section class="bc-sec">
-      <h2>${icon('about')}About</h2>
-      ${c.bio ? `<p class="bc-bio"${interactive ? ' data-clamp' : ''}>${esc(c.bio).replace(/\n/g, '<br>')}</p>` : `<p class="bc-empty">No bio yet.</p>`}
-      ${c.specialties.length ? `<ul class="chips">${c.specialties.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
-    </section>
-
-    <div class="bc-cols">
-      <section class="bc-sec">
-        <h2>${icon('role')}Staff history<span>${verified} of ${c.roles.length} verified</span></h2>
-        ${roles}
-      </section>
-      <section class="bc-sec">
-        <h2>${icon('vouch')}Vouches<span>${rating ? `<b class="bc-h-rate">${rating.toFixed(1)}</b>${stars(Math.round(rating))}` : `${approved.length}`}</span></h2>
-        ${vouchList}
-      </section>
-    </div>
+    ${timeline
+    ? `${historySec}
+    <div class="bc-cols">${aboutSec}${vouchSec}</div>`
+    : `${aboutSec}
+    <div class="bc-cols">${historySec}${vouchSec}</div>`}
     ${links}
     <div class="bc-foot"><span>${esc(url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span><span>Roles and vouches checked by StaffCard</span></div>
     <span class="bc-edge" aria-hidden="true"></span><span class="bc-glare" aria-hidden="true"></span>${look.finish === 'holo' ? '<span class="bc-holo" aria-hidden="true"></span>' : ''}
@@ -524,16 +529,16 @@ const monogram = (r) => {
   return `<span class="bc-mono${url ? '' : ' is-default'}" aria-hidden="true"><img class="bc-logo" src="${esc(url || SERVER_LOGO_FALLBACK)}" alt="" width="38" height="38" loading="lazy"></span>`;
 };
 
-function roleItem(r, state, { full = false } = {}) {
+function roleItem(r, state, { full = false, dated = false } = {}) {
   const st = VERIFY_STATES[state] || VERIFY_STATES.none;
   const current = !r.end && !!r.start;
   const when = [fmtMonth(r.start), r.end ? fmtMonth(r.end) : (r.start ? 'Present' : '')].filter(Boolean).join(' – ');
   const dur = fmtDuration(roleMonths(r.start, r.end));
   return `<li class="bc-item bc-role-item${state === 'verified' ? ' is-verified' : ''}${current ? ' is-current' : ''}" data-state="${esc(state || 'none')}" data-current="${current ? 1 : 0}">
-      ${monogram(r)}
+      ${dated ? `<div class="bc-tl-when" aria-hidden="true"><b>${esc(fmtMonth(r.start) || '–')}</b><span>${current ? 'Present' : esc(r.end ? fmtMonth(r.end) : '')}</span></div>` : ''}${monogram(r)}
       <div class="bc-item-main">
         <b>${esc(r.role)}</b><span>${esc(r.server)}${r.members ? ` · ${fmtMembers(r.members)} members` : ''}</span>
-        <small>${esc(when)}${dur ? `<i class="bc-dur">${dur}</i>` : ''}</small>
+        <small><span class="bc-when-txt">${esc(when)}</span>${dur ? `<i class="bc-dur">${dur}</i>` : ''}</small>
         ${r.summary ? `<p${full ? '' : ' class="bc-clip"'}>${esc(r.summary)}</p>` : ''}
       </div>
       <em class="bc-state ${st.cls}">${state === 'verified' ? icon('check', 'bc-tick') : ''}${st.label}</em>

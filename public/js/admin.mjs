@@ -1,5 +1,5 @@
 // StaffCard team dashboard. What each person sees depends on their Discord role (see server/perms.mjs).
-import { esc, fmtMonth, toast } from './shared.mjs?v=19';
+import { esc, fmtMonth, toast } from './shared.mjs?v=20';
 
 const $ = (id) => document.getElementById(id);
 const nav = $('queueNav');
