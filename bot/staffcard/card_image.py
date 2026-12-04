@@ -25,6 +25,10 @@ log = logging.getLogger("staffcard.card_image")
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 FONTS = ASSETS / "fonts"
+# Hosts that take code but no binary uploads (e.g. a web file manager): missing fonts and the logo are
+# downloaded once on first use. Inter is under the SIL Open Font License (assets/fonts/OFL.txt).
+_GF = "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVu"
+FONT_URLS = {"Medium": f"{_GF}I6fMZg.ttf", "SemiBold": f"{_GF}GKYMZg.ttf", "Bold": f"{_GF}FuYMZg.ttf", "ExtraBold": f"{_GF}DyYMZg.ttf"}
 SCALE = 2           # drawn at 2x, then shrunk once: smooth edges without per-shape anti-aliasing
 W = 1200            # final width in pixels (Discord shows it at ~340-550 px, so text sizes stay large)
 PAD = 64
@@ -55,6 +59,28 @@ def _hex(value: Any, fallback: tuple[int, int, int] = (124, 77, 255)) -> tuple[i
 
 def _mix(a: tuple[int, ...], b: tuple[int, ...], t: float) -> tuple[int, int, int]:
     return tuple(round(x + (y - x) * t) for x, y in zip(a[:3], b[:3]))  # type: ignore[return-value]
+
+
+def ensure_assets(site: str) -> None:
+    """Downloads any missing font or the logo (blocking; run it in a thread)."""
+    import urllib.request
+    wanted = {FONTS / f"Inter-{w}.ttf": url for w, url in FONT_URLS.items()}
+    wanted[ASSETS / "logo.png"] = f"{site.rstrip('/')}/logo.png"
+    for path, url in wanted.items():
+        if path.is_file() and path.stat().st_size > 1000:
+            continue
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            req = urllib.request.Request(url, headers={"User-Agent": "StaffCardBot/1.0"})
+            with urllib.request.urlopen(req, timeout=10) as res:
+                data = res.read(5_000_000)
+            tmp = path.with_suffix(path.suffix + ".part")
+            tmp.write_bytes(data)
+            tmp.replace(path)
+            log.info("Downloaded %s", path.name)
+        except Exception as exc:  # noqa: BLE001 - drawing falls back to the text card
+            log.warning("Could not download %s: %s", path.name, exc)
+    _font.cache_clear()
 
 
 @lru_cache(maxsize=32)
@@ -326,6 +352,7 @@ _renders: "OrderedDict[str, bytes]" = OrderedDict()
 _avatars: "OrderedDict[str, bytes | None]" = OrderedDict()
 MAX_RENDERS = 200
 MAX_AVATARS = 300
+_assets_checked = False
 
 
 async def _download(url: str) -> bytes | None:
@@ -357,6 +384,11 @@ async def card_image(card: dict[str, Any]) -> bytes | None:
         _renders.move_to_end(key)
         return _renders[key]
     try:
+        global _assets_checked
+        if not _assets_checked:
+            from .config import config
+            await asyncio.to_thread(ensure_assets, config.site)
+            _assets_checked = True
         avatar = await _download(fields["avatar"])
         data = await asyncio.to_thread(render_card_png, card, avatar)
     except Exception:  # noqa: BLE001 - /card falls back to the text card
