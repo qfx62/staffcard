@@ -1,0 +1,8 @@
+name = "staffcard-subdomains"
+main = "index.js"
+compatibility_date = "2025-01-01"
+workers_dev = false
+routes = [{ pattern = "*.staffcard.me/*", zone_name = "staffcard.me" }]
+
+[vars]
+APEX = "staffcard.me"

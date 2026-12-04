@@ -16,4 +16,37 @@ export function canonicalRedirect(request, canonicalHost) {
   });
 }
 
-export const onRequest = (context) => canonicalRedirect(context.request, context.env.CANONICAL_HOST) || context.next();
+// Card pages live on <handle>.staffcard.me (served by the subdomain worker) and call these APIs on
+// staffcard.me. The login cookie stays host-only on staffcard.me; the browser sends it on these calls
+// because the subdomain is the same site, and CORS lets the card page read the answer.
+const CARD_APIS = new Set(['/api/like', '/api/vouch', '/api/report']);
+
+export function cardOrigin(request, canonicalHost) {
+  if (!canonicalHost) return null;
+  const url = new URL(request.url);
+  if (url.hostname !== canonicalHost || !CARD_APIS.has(url.pathname)) return null;
+  const o = request.headers.get('origin') || '';
+  const m = /^https:\/\/([a-z0-9-]{3,32})\.(.+)$/.exec(o);
+  return m && m[2] === canonicalHost && m[1] !== 'www' ? o : null;
+}
+
+const corsHeaders = (origin) => ({
+  'access-control-allow-origin': origin,
+  'access-control-allow-credentials': 'true',
+  vary: 'Origin',
+});
+
+export async function withCardCors(context) {
+  const { request, env } = context;
+  const origin = cardOrigin(request, env.CANONICAL_HOST);
+  if (!origin) return context.next();
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: { ...corsHeaders(origin), 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' } });
+  }
+  const res = await context.next();
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(corsHeaders(origin))) out.headers.set(k, v);
+  return out;
+}
+
+export const onRequest = (context) => canonicalRedirect(context.request, context.env.CANONICAL_HOST) || withCardCors(context);

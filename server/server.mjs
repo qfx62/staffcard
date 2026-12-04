@@ -38,11 +38,21 @@ export const redirect = (location, cookies = []) => {
   return new Response(null, { status: 302, headers: h });
 };
 
+/**
+ * True for https://<handle>.<CANONICAL_HOST>, the card pages (name.staffcard.me). Every subdomain is served
+ * by our own worker with our own card page, so they count as our pages for likes, vouches and reports.
+ */
+export function isCardOrigin(origin, canonicalHost = env('CANONICAL_HOST')) {
+  if (!origin || !canonicalHost) return false;
+  const m = /^https:\/\/([a-z0-9-]{3,32})\.(.+)$/.exec(origin);
+  return !!m && m[2] === canonicalHost && m[1] !== 'www';
+}
+
 /** Blocks cross-site writes: mutating requests must come from our own pages. */
 export function sameOrigin(req) {
   const o = req.headers.get('origin');
   if (!o) return req.headers.get('sec-fetch-site') === 'same-origin';
-  return o === new URL(req.url).origin;
+  return o === new URL(req.url).origin || isCardOrigin(o);
 }
 
 /* ---------------- cookies & sessions ---------------- */

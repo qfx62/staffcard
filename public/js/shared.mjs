@@ -387,7 +387,7 @@ export function renderCard({ profile, appearance = {}, verification = {}, vouche
     <h2 class="dash-label"><span>Approved vouches</span>${rating ? `<span class="pc-rate">${rating.toFixed(1)} ${stars(Math.round(rating))}</span>` : `<span>${approved.length}</span>`}</h2>
     <div class="vouches">${vouchList}</div>
 
-    <footer class="pc-foot"><span>${esc((profile.url || `staffcard/u/${profile.handle || 'handle'}`).replace(/^https?:\/\//, ''))}</span><span class="pc-mark">Roles and vouches checked by StaffCard</span></footer>
+    <footer class="pc-foot"><span>${esc((profile.url || `staffcard/u/${profile.handle || 'handle'}`).replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span><span class="pc-mark">Roles and vouches checked by StaffCard</span></footer>
   </article>`;
 }
 
@@ -495,7 +495,7 @@ export function renderBadge({ profile, appearance = {}, verification = {}, vouch
       </section>
     </div>
     ${links}
-    <div class="bc-foot"><span>${esc(url.replace(/^https?:\/\//, ''))}</span><span>Roles and vouches checked by StaffCard</span></div>
+    <div class="bc-foot"><span>${esc(url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span><span>Roles and vouches checked by StaffCard</span></div>
     <span class="bc-edge" aria-hidden="true"></span><span class="bc-glare" aria-hidden="true"></span>${look.finish === 'holo' ? '<span class="bc-holo" aria-hidden="true"></span>' : ''}
   </article>`;
 }

@@ -10,11 +10,14 @@ import { REPORT_REASONS } from './report.mjs';
 // JSON-LD inside <script>: escape '<' so text from a card can never close the tag.
 const ldJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 
-const shell = ({ title, description, canonical, image, body, status = 200, noindex = false, sky = null, ld = null }) =>
+// base: set when the page is served on a card subdomain (name.staffcard.me). Every relative link, script, picture and
+// API call then goes to the main site, which is the only place with assets and the login cookie.
+const shell = ({ title, description, canonical, image, body, status = 200, noindex = false, sky = null, ld = null, base = null }) =>
   new Response(`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${base ? `<base href="${esc(base)}/">` : ''}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
@@ -49,6 +52,7 @@ ${sky ? `<canvas class="sky" aria-hidden="true" data-from="${esc(sky.from)}" dat
       'content-type': 'text/html; charset=utf-8',
       'cache-control': status === 200 ? 'no-cache' : 'no-store',
       ...SECURITY_HEADERS,
+      ...(base ? { 'content-security-policy': `frame-ancestors 'none'; base-uri ${base}; object-src 'none'` } : {}),
     },
   });
 
@@ -81,7 +85,8 @@ const likeBar = (h, count) => `
   </a>
 </div>`;
 
-const notFound = () => shell({
+const notFound = (base = null) => shell({
+  base,
   title: 'Card not found · StaffCard',
   description: 'This StaffCard does not exist or is not published.',
   noindex: true, status: 404,
@@ -118,15 +123,22 @@ const reportSection = (h, name, reasons) => `
 export default async (req, context) => {
   const raw = context.params.handle || '';
   const h = handleKey(raw);
-  if (handleFormatProblem(h)) return notFound();
+  const cfg = siteConfig(req), { origin } = cfg;
+  // The subdomain worker asks for /u/<handle> with this header and serves the answer on <handle>.staffcard.me.
+  const viaSubdomain = cfg.mode === 'subdomain' && req.headers.get('x-staffcard-card') === h;
+  const base = viaSubdomain ? origin : null;
+  if (handleFormatProblem(h)) return notFound(base);
   if (raw !== h) return new Response(null, { status: 301, headers: { location: `/u/${h}` } });
 
   const id = await ownerOfHandle(h);
-  if (!id) return notFound();
+  if (!id) return notFound(base);
   const acc = await loadAccount(id);
-  if (!acc || acc.user.status !== 'published' || acc.user.suspended || acc.user.handle !== h) return notFound();
+  if (!acc || acc.user.status !== 'published' || acc.user.suspended || acc.user.handle !== h) return notFound(base);
+  // Subdomain mode: staffcard.me/u/nova → nova.staffcard.me (old links and shares keep working).
+  if (cfg.mode === 'subdomain' && !viaSubdomain) {
+    return new Response(null, { status: 301, headers: { location: urlFor(h, req), 'cache-control': 'public, max-age=300' } });
+  }
 
-  const { origin } = siteConfig(req);
   const c = acc.content;
   const verified = c.roles.filter((r) => acc.verification.roles?.[r.id] === 'verified').length;
   const description = [
@@ -155,6 +167,7 @@ export default async (req, context) => {
     },
   };
   return shell({
+    base,
     ld,
     sky: { from: t.from, via: t.via, to: t.to },
     title: `${c.displayName} (@${h}) · StaffCard`,

@@ -45,7 +45,7 @@ if (likeBtn) {
       setTimeout(() => s.remove(), 700);
     }
   };
-  const state = await fetch(`/api/like?handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const state = await fetch(`/api/like?handle=${encodeURIComponent(handle)}`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (state) { liked = state.liked; count = state.count; render(false); }
   if (state?.self) {
     likeBtn.removeAttribute('href'); likeBtn.setAttribute('aria-disabled', 'true');
@@ -63,7 +63,7 @@ if (likeBtn) {
       render(true);
       if (liked) { burst(); play('like'); navigator.vibrate?.(10); } else play('tick');
       try {
-        const r = await fetch('/api/like', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, like: liked }) });
+        const r = await fetch('/api/like', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, like: liked }) });
         const data = await r.json().catch(() => ({}));
         if (r.status === 401) { location.href = `/api/auth/login?next=${encodeURIComponent('/u/' + handle)}`; return; }
         if (!r.ok) throw new Error(data.error || 'Could not save your like.');
@@ -85,7 +85,7 @@ if (cta) {
   const err = document.getElementById('vdErr'), count = document.getElementById('vdCount'), send = document.getElementById('vdSend');
   const done = (text) => { msg.textContent = text; btn.remove(); cta.classList.add('done'); };
 
-  const state = await fetch(`/api/vouch?handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const state = await fetch(`/api/vouch?handle=${encodeURIComponent(handle)}`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (state?.reason === 'self') { msg.textContent = 'This is your card. Share it with people you have worked with so they can vouch for you.'; btn.textContent = 'Edit your card'; btn.href = '/edit/'; btn.className = 'btn btn-ghost'; }
   else if (state?.reason === 'already') done("You've vouched for this card. Thanks!");
   else if (state?.signedIn) {
@@ -114,7 +114,7 @@ if (cta) {
     if (text.length < VOUCH.min) return fail(`Write at least ${VOUCH.min} characters so it's useful to others.`);
     send.classList.add('busy'); send.textContent = 'Sending…';
     try {
-      const r = await fetch('/api/vouch', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, rating, text }) });
+      const r = await fetch('/api/vouch', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, rating, text }) });
       const data = await r.json().catch(() => ({}));
       if (r.status === 401) { location.href = `/api/auth/login?next=${encodeURIComponent('/u/' + handle)}`; return; }
       if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
@@ -131,7 +131,7 @@ const reportBtn = document.getElementById('reportBtn');
 if (reportBtn) {
   const dlg = document.getElementById('reportDlg'), form = document.getElementById('reportForm');
   const handle = form.dataset.handle, err = document.getElementById('rpErr'), send = document.getElementById('rpSend');
-  const state = await fetch(`/api/report?handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const state = await fetch(`/api/report?handle=${encodeURIComponent(handle)}`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const markDone = () => { reportBtn.replaceWith(Object.assign(document.createElement('span'), { textContent: 'Reported. Our team is looking at it.', style: 'font-size:13px;color:var(--muted-2)' })); };
   if (state?.self) reportBtn.parentElement.remove();
   else if (state?.already) markDone();
@@ -153,7 +153,7 @@ if (reportBtn) {
     if (text.length < 10) return fail('Tell us a bit more (at least 10 characters).');
     send.classList.add('busy'); send.textContent = 'Sending…';
     try {
-      const r = await fetch('/api/report', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, reason, text }) });
+      const r = await fetch('/api/report', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, reason, text }) });
       const data = await r.json().catch(() => ({}));
       if (r.status === 401) { location.href = `/api/auth/login?next=${encodeURIComponent('/u/' + handle)}`; return; }
       if (!r.ok && r.status !== 409) throw new Error(data.error || 'Something went wrong. Please try again.');
