@@ -391,3 +391,14 @@ textarea{resize:vertical;min-height:64px}
 @container (max-width:380px){
   .q-keys{display:none}
 }
+
+/* fact grid (account overview) */
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1px;margin:0;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.facts div{background:var(--panel);padding:10px 12px;min-width:0}
+.facts dt{font:500 10.5px var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+.facts dd{margin:3px 0 0;font-weight:500;overflow-wrap:anywhere}
+
+/* accounts table: let the roles text wrap instead of running into the next column */
+#aTable{min-width:600px}
+#aTable .num{white-space:normal;line-height:1.35}
+.table col.c-roles{width:190px}
