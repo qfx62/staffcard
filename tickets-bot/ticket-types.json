@@ -1,0 +1,75 @@
+{
+  "_help": "Ticket types and their questions. Edit freely, then restart the bot. key: lowercase letters, numbers and dashes (used in channel names). kind: text, number, link, invite, attachment, user or handle. 'handle' is filled in automatically when the person has a StaffCard. optional: true adds a Skip button. Up to 25 types, up to 8 questions each.",
+  "types": [
+    {
+      "key": "support", "label": "Support", "emoji": "🛟", "color": "#7c4dff",
+      "description": "Questions or problems with StaffCard",
+      "questions": [
+        {"id": "issue", "text": "What do you need help with? Describe it in as much detail as you can.", "kind": "text"},
+        {"id": "handle", "text": "What's your StaffCard handle? (type \"none\" if you don't have one)", "kind": "handle"}
+      ]
+    },
+    {
+      "key": "bug", "label": "Bug report", "emoji": "🐞", "color": "#ff8a9a",
+      "description": "Something on the website or bot is broken",
+      "questions": [
+        {"id": "what", "text": "What happened?", "kind": "text"},
+        {"id": "expected", "text": "What did you expect to happen instead?", "kind": "text"},
+        {"id": "steps", "text": "How can we make it happen again? List the steps.", "kind": "text"},
+        {"id": "proof", "text": "Send a screenshot or video of the problem.", "kind": "attachment", "optional": true}
+      ]
+    },
+    {
+      "key": "purchase", "label": "Purchase problem", "emoji": "💳", "color": "#ffd27a",
+      "description": "Payments, orders or refunds",
+      "questions": [
+        {"id": "item", "text": "What did you buy?", "kind": "text"},
+        {"id": "order", "text": "What's the order or transaction ID?", "kind": "text"},
+        {"id": "problem", "text": "What's wrong with it?", "kind": "text"}
+      ]
+    },
+    {
+      "key": "partner", "label": "Partnership", "emoji": "🤝", "color": "#5ee0a6",
+      "description": "Partner your server with StaffCard",
+      "questions": [
+        {"id": "server", "text": "What's your server called?", "kind": "text"},
+        {"id": "invite", "text": "Send a permanent invite link to your server.", "kind": "invite"},
+        {"id": "members", "text": "How many members does it have?", "kind": "number"},
+        {"id": "idea", "text": "What kind of partnership do you have in mind?", "kind": "text"}
+      ]
+    },
+    {
+      "key": "verify", "label": "Verification", "emoji": "✅", "color": "#5ee0a6",
+      "description": "Questions about verifying a role",
+      "questions": [
+        {"id": "handle", "text": "What's your StaffCard handle?", "kind": "handle"},
+        {"id": "role", "text": "Which role and server is this about?", "kind": "text"},
+        {"id": "proof", "text": "Send proof (for example a screenshot of the role or a message from the owner).", "kind": "attachment", "optional": true}
+      ]
+    },
+    {
+      "key": "report", "label": "Report a user", "emoji": "🚨", "color": "#ff8a9a",
+      "description": "Report a fake card, stolen vouch or rule break",
+      "questions": [
+        {"id": "who", "text": "Who are you reporting? Mention them or paste their user ID.", "kind": "user"},
+        {"id": "what", "text": "What happened?", "kind": "text"},
+        {"id": "proof", "text": "Send your evidence (screenshots, links).", "kind": "attachment"}
+      ]
+    },
+    {
+      "key": "appeal", "label": "Ban appeal", "emoji": "📨", "color": "#a78bfa",
+      "description": "Appeal a ban or a rejected card",
+      "questions": [
+        {"id": "why", "text": "What were you banned or rejected for?", "kind": "text"},
+        {"id": "case", "text": "Why should we reverse it?", "kind": "text"}
+      ]
+    },
+    {
+      "key": "other", "label": "Something else", "emoji": "💬", "color": "#7c4dff",
+      "description": "Anything that doesn't fit above",
+      "questions": [
+        {"id": "topic", "text": "What's this about?", "kind": "text"}
+      ]
+    }
+  ]
+}
