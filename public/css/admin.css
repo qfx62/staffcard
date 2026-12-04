@@ -48,7 +48,7 @@ kbd{font:500 11px var(--mono);padding:1px 5px;border-radius:5px;border:1px solid
 .top-title{flex:1;min-width:0}
 .top h1{font:600 22px/1.2 var(--head);letter-spacing:-.02em}
 .top p{color:var(--muted);font-size:13px;margin-top:2px}
-.menu{display:none}
+.icon-btn.menu{display:none}
 
 /* ---------- buttons, inputs ---------- */
 .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:9px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);font-weight:600;white-space:nowrap;transition:filter .15s,background .15s,border-color .15s,transform .1s}
@@ -143,7 +143,9 @@ textarea{resize:vertical;min-height:64px}
 
 /* ---------- tables ---------- */
 .table-wrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);overflow:auto}
-.table{width:100%;border-collapse:collapse;min-width:720px}
+.table{width:100%;border-collapse:collapse;min-width:720px;table-layout:fixed}
+.table col.c-who{width:32%}.table col.c-rate{width:96px}.table col.c-date{width:116px}.table col.c-status{width:112px}
+.table col.c-roles{width:180px}.table col.c-vouch{width:90px}
 .table th{position:sticky;top:0;background:var(--panel);text-align:left;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
 .table td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
 .table tr:last-child td{border-bottom:0}
@@ -153,9 +155,10 @@ textarea{resize:vertical;min-height:64px}
 .who{display:flex;align-items:center;gap:10px;min-width:0}
 .who img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;background:var(--raised)}
 .who div{display:grid;min-width:0}
-.who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who span{font-size:12px;color:var(--muted)}
-.clip{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 .num{font:500 12.5px var(--mono);color:var(--muted);white-space:nowrap}
 .expand td{background:var(--raised);padding:4px 14px 18px}
 .expand .quote{margin:6px 0 12px}
@@ -205,6 +208,7 @@ textarea{resize:vertical;min-height:64px}
 .dr-row p{color:var(--muted);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
 .dr-row .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .dr-none{color:var(--faint);font-size:13px}
+.more{justify-self:start}
 .linkish{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
 .linkish:hover{text-decoration-color:var(--accent)}
 .danger-zone{display:grid;gap:10px}
@@ -238,7 +242,7 @@ textarea{resize:vertical;min-height:64px}
   .app{grid-template-columns:1fr}
   .side{position:fixed;z-index:30;left:0;top:0;bottom:0;width:260px;transform:translateX(-100%);transition:transform .2s}
   .side.open{transform:none;box-shadow:0 0 0 100vmax rgba(5,4,8,.6)}
-  .menu{display:grid}
+  .icon-btn.menu{display:grid}
   .main{padding:0 16px 48px}
   .q-keys{display:none}
   .history li{grid-template-columns:1fr;gap:2px}

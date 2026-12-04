@@ -152,6 +152,7 @@ function renderQueue() {
   $('qList').innerHTML = list.map(queueRow).join('') || '';
   $('checkAll').checked = list.length > 0 && list.every((i) => state.checked.has(i.key));
   $('checkAll').disabled = !list.length;
+  document.querySelector('.q-list-wrap').hidden = !list.length;
   renderBulk();
   renderDetail();
 }
@@ -311,7 +312,7 @@ function renderAllVouches() {
   const rows = state.all[state.vTab].filter((v) => !q || [v.author, v.authorHandle, v.authorUsername, v.targetHandle, v.targetName, v.text, v.title].some((x) => String(x || '').toLowerCase().includes(q)));
   for (const b of $('vTabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === state.vTab));
   const statusBadge = (v) => (v.status === 'approved' ? '<span class="badge ok">Approved</span>' : v.status === 'removed' ? '<span class="badge bad">Removed</span>' : '<span class="badge warn">Rejected</span>');
-  const head = '<thead><tr><th>From → to</th><th>Rating</th><th>Vouch</th><th>Date</th><th>Status</th></tr></thead>';
+  const head = '<colgroup><col class="c-who"><col class="c-rate"><col><col class="c-date"><col class="c-status"></colgroup><thead><tr><th>From → to</th><th>Rating</th><th>Vouch</th><th>Date</th><th>Status</th></tr></thead>';
   const body = rows.slice(0, 500).map((v) => {
     const key = `${v.status}:${v.id}`;
     const from = v.legacy ? esc(v.title || 'Older rejection') : `${esc(v.author || 'Someone')} → ${esc(v.targetName || (v.targetHandle ? '@' + v.targetHandle : 'deleted card'))}`;
@@ -369,11 +370,11 @@ function renderAccounts() {
   const rows = state.accounts.filter(aMatch[state.aFilter]).filter((a) => !q || [a.name, a.handle, a.username, a.id].some((x) => String(x || '').toLowerCase().includes(q)));
   const badges = (a) => [a.suspended ? '<span class="badge bad">Suspended</span>' : a.status === 'published' ? '<span class="badge ok">Published</span>' : '<span class="badge">Draft</span>',
     a.featured ? '<span class="badge accent">Spotlight</span>' : '', a.reports ? `<span class="badge warn">${plural(a.reports, 'report', 'reports')}</span>` : ''].join(' ');
-  $('aTable').innerHTML = rows.length ? `<thead><tr><th>Person</th><th>Status</th><th>Roles</th><th>Vouches</th><th>Joined</th></tr></thead><tbody>${rows.slice(0, 500).map((a) => `
+  $('aTable').innerHTML = rows.length ? `<colgroup><col class="c-who"><col><col class="c-roles"><col class="c-vouch"><col class="c-date"></colgroup><thead><tr><th>Person</th><th>Status</th><th>Roles</th><th>Vouches</th><th>Joined</th></tr></thead><tbody>${rows.slice(0, 500).map((a) => `
     <tr class="row" data-id="${esc(a.id)}">
       <td><div class="who">${avatar(a.avatar, a.name).replace('class="av"', '')}<div><b>${esc(a.name)}</b><span>${a.handle ? '@' + esc(a.handle) : 'no handle'}${a.username ? ` · ${esc(a.username)}` : ''}</span></div></div></td>
       <td>${badges(a)}</td>
-      <td class="num">${a.verified}/${a.roles} verified${a.inReview ? ` · ${a.inReview} waiting` : ''}</td>
+      <td class="num">${a.roles ? `${a.verified}/${a.roles} verified${a.inReview ? ` · ${a.inReview} waiting` : ''}` : 'No roles'}</td>
       <td class="num">${a.vouches}</td>
       <td class="num">${date(a.createdAt)}</td></tr>`).join('')}</tbody>`
     : `<tbody><tr><td class="table-empty">${q ? 'Nobody matches your search.' : 'No accounts here.'}</td></tr></tbody>`;
@@ -389,7 +390,7 @@ function closeDrawer(silent) {
 }
 async function openAccount(id) {
   $('drawer').hidden = false; $('drawerBg').hidden = false;
-  if (state.account?.id !== id) $('drawer').innerHTML = '<div class="empty">Loading…</div>';
+  if (state.account?.id !== id) { $('drawer').innerHTML = '<div class="empty">Loading…</div>'; state.allVouchesOpen = false; }
   try { state.account = (await api(`account?id=${encodeURIComponent(id)}`)).account; renderAccount(); }
   catch (e) { $('drawer').innerHTML = `<div class="empty"><b>Can't open this account</b>${esc(e.message)}<br><button type="button" class="btn ghost sm" data-close>Close</button></div>`; }
 }
@@ -403,9 +404,11 @@ function renderAccount() {
       <div class="acts">${r.state !== 'verified' ? '<button type="button" class="btn ok sm" data-rstate="verified">Verify</button>' : ''}
         ${r.state === 'verified' ? '<button type="button" class="btn quiet-danger sm" data-rstate="rejected">Unverify</button>' : ''}
         ${r.state !== 'in_review' ? '<button type="button" class="btn ghost sm" data-rstate="in_review">Back to review</button>' : ''}</div></div>`).join('') || '<p class="dr-none">No roles added.</p>';
-  const vouches = a.vouches.map((v) => `<div class="dr-row" data-vid="${esc(v.id)}"><div>
+  const shownVouches = state.allVouchesOpen ? a.vouches : a.vouches.slice(0, 8);
+  const vouches = shownVouches.map((v) => `<div class="dr-row" data-vid="${esc(v.id)}"><div>
       <b>${esc(v.author || 'Someone')}</b> ${stars(v.rating)}<p>${esc((v.text || '').slice(0, 220))}</p><p>${date(v.date)}${v.authorHandle ? ` · ${cardLink(v.authorHandle)}` : ''}</p></div>
       <div class="acts"><button type="button" class="btn quiet-danger sm" data-rmvouch>Remove</button></div></div>`).join('') || '<p class="dr-none">No approved vouches.</p>';
+  const moreVouches = a.vouches.length > shownVouches.length ? `<button type="button" class="btn ghost sm more" data-more>Show all ${a.vouches.length} vouches</button>` : '';
   const written = a.written.length ? `<div class="tags">${a.written.slice(0, 40).map((v) => `<span>${esc(v.rating)}★ → <button type="button" class="linkish" data-account="${esc(v.targetId)}">${esc(v.targetHandle ? '@' + v.targetHandle : v.targetId)}</button></span>`).join('')}</div>` : '<p class="dr-none">None.</p>';
   const reports = a.reports.map((r) => `<div class="dr-row"><div><b>${esc(r.reason)}</b> <span class="badge${r.status === 'open' ? ' warn' : ''}">${esc(r.status)}</span><p>${esc(r.text)}</p><p>${date(r.createdAt)} · by ${esc(r.reporterName || r.reporterUsername || 'someone')}</p></div></div>`).join('') || '<p class="dr-none">No reports.</p>';
   $('drawer').innerHTML = `
@@ -426,7 +429,7 @@ function renderAccount() {
         <div><dt>Listings</dt><dd>${a.listings.map((l) => esc(l.guildName)).join(', ') || 'None'}</dd></div>
       </dl></section>
     <section class="dr-sec"><h3>Staff roles <span>${a.roles.filter((r) => r.state === 'verified').length}/${a.roles.length} verified</span></h3><div class="dr-list">${roles}</div></section>
-    <section class="dr-sec"><h3>Vouches on their card <span>${a.vouches.length}</span></h3><div class="dr-list">${vouches}</div></section>
+    <section class="dr-sec"><h3>Vouches on their card <span>${a.vouches.length}</span></h3><div class="dr-list">${vouches}</div>${moreVouches}</section>
     <section class="dr-sec"><h3>Vouches they wrote <span>${a.written.length}</span></h3>${written}</section>
     <section class="dr-sec"><h3>Reports about them <span>${a.reports.length}</span></h3><div class="dr-list">${reports}</div></section>
     <section class="dr-sec"><h3>Manage</h3><div class="danger-zone">
@@ -462,6 +465,7 @@ async function accountAction(action, extra = {}) {
 }
 $('drawer').addEventListener('click', async (e) => {
   if (e.target.closest('[data-close]')) return closeDrawer();
+  if (e.target.closest('[data-more]')) { state.allVouchesOpen = true; return renderAccount(); }
   const other = e.target.closest('[data-account]'); if (other) { location.hash = `account/${other.dataset.account}`; return; }
   const act = e.target.closest('[data-act]'); if (act) return accountAction(act.dataset.act);
   const rs = e.target.closest('[data-rstate]');
