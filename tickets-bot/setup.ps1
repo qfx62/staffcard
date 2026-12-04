@@ -17,8 +17,8 @@ $secure = Read-Host 'Paste the TICKET bot token (Developer Portal -> your NEW ap
 $token = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
 if ([string]::IsNullOrWhiteSpace($token)) { throw 'No token entered.' }
 
-$url = Read-Host 'Website address (Enter for https://staffcard.pages.dev)'
-if ([string]::IsNullOrWhiteSpace($url)) { $url = 'https://staffcard.pages.dev' }
+$url = Read-Host 'Website address (Enter for https://staffcard.me)'
+if ([string]::IsNullOrWhiteSpace($url)) { $url = 'https://staffcard.me' }
 
 # The StaffCard key: reuse the one the card bot already has, so tickets can show StaffCard profiles.
 $key = ''

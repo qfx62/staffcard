@@ -28,7 +28,7 @@ Buttons keep working after restarts. The bot keeps a small database in `data/` (
 2. **Reset Token** and keep it for step 2.
 3. Under *Privileged Gateway Intents*, turn on **Server Members Intent** (needed for auto roles). The others stay off.
 4. **Installation** tab → Guild Install scopes `bot` and `applications.commands`, permissions: *View Channels, Send Messages, Embed Links, Attach Files, Read Message History, Manage Roles*. Open the install link and add the bot to your servers.
-5. Optional, under **General Information**: Terms of Service URL `https://staffcard.pages.dev/terms/`, Privacy Policy URL `https://staffcard.pages.dev/privacy/`.
+5. Optional, under **General Information**: Terms of Service URL `https://staffcard.me/terms/`, Privacy Policy URL `https://staffcard.me/privacy/`.
 
 ## 2. Connect the bot to the website
 

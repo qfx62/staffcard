@@ -5,4 +5,4 @@ Disallow: /admin/
 Disallow: /welcome/
 Disallow: /api/
 
-Sitemap: https://staffcard.pages.dev/sitemap.xml
+Sitemap: https://staffcard.me/sitemap.xml

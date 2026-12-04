@@ -21,8 +21,8 @@ $token = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServ
 if ([string]::IsNullOrWhiteSpace($token)) { throw 'No token entered.' }
 
 $guild = Read-Host 'Your StaffCard Discord server ID (right-click the server icon -> Copy Server ID; Enter to skip)'
-$url = Read-Host 'Website address (Enter for https://staffcard.pages.dev)'
-if ([string]::IsNullOrWhiteSpace($url)) { $url = 'https://staffcard.pages.dev' }
+$url = Read-Host 'Website address (Enter for https://staffcard.me)'
+if ([string]::IsNullOrWhiteSpace($url)) { $url = 'https://staffcard.me' }
 
 # 48 random bytes -> URL-safe key (64 chars)
 $bytes = New-Object byte[] 48

@@ -20,7 +20,7 @@ class Config:
     token: str = field(default_factory=lambda: os.getenv("DISCORD_TOKEN", "").strip())
     # Optional: the StaffCard website + the bot key (the same STAFFCARD_API_KEY the card bot uses).
     # Without a key the bot still works, it just doesn't show StaffCard profiles in tickets.
-    site: str = field(default_factory=lambda: os.getenv("STAFFCARD_URL", "https://staffcard.pages.dev").rstrip("/"))
+    site: str = field(default_factory=lambda: os.getenv("STAFFCARD_URL", "https://staffcard.me").rstrip("/"))
     api_key: str = field(default_factory=lambda: os.getenv("STAFFCARD_API_KEY", "").strip())
     data_dir: Path = field(default_factory=lambda: Path(os.getenv("DATA_DIR", str(ROOT / "data"))))
     types_file: Path = field(default_factory=lambda: Path(os.getenv("TICKET_TYPES_FILE", str(ROOT / "ticket-types.json"))))

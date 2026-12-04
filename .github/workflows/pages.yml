@@ -1,4 +1,4 @@
-# The old GitHub Pages preview now only redirects to the live site (staffcard.pages.dev),
+# The old GitHub Pages preview now only redirects to the live site (staffcard.me),
 # keeping the path, so old links keep working and nobody lands on a stale copy.
 name: Deploy to GitHub Pages
 

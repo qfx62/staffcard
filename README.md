@@ -2,7 +2,7 @@
 
 StaffCard is a verified staff CV for Discord. You get one link that proves your staff experience.
 
-- **Live site:** https://staffcard.pages.dev
+- **Live site:** https://staffcard.me (old address https://staffcard.pages.dev forwards there once `CANONICAL_HOST=staffcard.me` is set)
 - **Design preview (static):** https://qfx62.github.io/staffcard/
 - **Build plan:** [BUILD-PLAN.md](BUILD-PLAN.md)
 
@@ -71,7 +71,7 @@ The 5 onboarding steps:
    ```
 
 5. In the Discord Developer Portal, open your app, go to **OAuth2 → Redirects**, and add:
-   `https://staffcard.pages.dev/api/auth/callback`
+   `https://staffcard.me/api/auth/callback` (keep the pages.dev one too)
    If you add a custom domain later, add a redirect for that domain too.
 
 6. Optional variables: set these in the Cloudflare dashboard, then redeploy.

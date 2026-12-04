@@ -22,7 +22,7 @@ def _int(name: str) -> int | None:
 @dataclass(frozen=True)
 class Config:
     token: str = field(default_factory=lambda: os.getenv("DISCORD_TOKEN", "").strip())
-    site: str = field(default_factory=lambda: os.getenv("STAFFCARD_URL", "https://staffcard.pages.dev").rstrip("/"))
+    site: str = field(default_factory=lambda: os.getenv("STAFFCARD_URL", "https://staffcard.me").rstrip("/"))
     api_key: str = field(default_factory=lambda: os.getenv("STAFFCARD_API_KEY", "").strip())
     staff_guild_id: int | None = field(default_factory=lambda: _int("STAFF_GUILD_ID"))
     data_dir: Path = field(default_factory=lambda: Path(os.getenv("DATA_DIR", "./data")))
