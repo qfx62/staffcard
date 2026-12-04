@@ -33,7 +33,7 @@ ${ld ? `<script type="application/ld+json">${ldJson(ld)}</script>` : ''}
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=23">
+<link rel="stylesheet" href="/css/app.css?v=24">
 ${sky ? `<script type="importmap">{"imports":{"three":"/vendor/three@0.143.0/build/three.module.js","three/examples/jsm/":"/vendor/three@0.143.0/examples/jsm/"}}</script>` : ''}
 </head>
 <body class="app${sky ? ' has-sky' : ''}">
@@ -44,7 +44,7 @@ ${sky ? `<canvas class="sky" aria-hidden="true" data-from="${esc(sky.from)}" dat
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
-<script type="module" src="/js/profile.mjs?v=19"></script>
+<script type="module" src="/js/profile.mjs?v=20"></script>
 </body>
 </html>`, {
     status,
@@ -57,22 +57,45 @@ ${sky ? `<canvas class="sky" aria-hidden="true" data-from="${esc(sky.from)}" dat
   });
 
 // "Leave a vouch" panel + form. State (signed in, own card, already vouched) is filled in by the page script.
-const vouchSection = (h, name) => `
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.3l-5.6 2.9 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
+const RATING_WORDS = ['', 'Poor', 'Below average', 'Good', 'Great', 'Outstanding'];
+const vouchSection = (h, name, avatar) => `
 <section class="vouch-cta" id="vouchCta" data-handle="${esc(h)}">
   <div><b>Worked with ${esc(name)}?</b><span id="vouchMsg">Leave a vouch. StaffCard reviews every vouch before it counts.</span></div>
   <a class="btn btn-primary" id="vouchBtn" href="/api/auth/login?next=${encodeURIComponent('/u/' + h)}">Leave a vouch</a>
 </section>
-<dialog class="vdlg" id="vouchDlg" aria-labelledby="vdTitle">
+<dialog class="vdlg vx" id="vouchDlg" aria-labelledby="vdTitle">
   <form id="vouchForm" novalidate>
-    <h2 id="vdTitle">Vouch for ${esc(name)}</h2>
-    <p class="vd-sub">Be specific: what did they do, and how was it working with them? Our team reviews it before it appears on the card.</p>
-    <fieldset class="vd-stars"><legend>Rating</legend>
-      ${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="r${n}" value="${n}"><label for="r${n}" title="${n} star${n > 1 ? 's' : ''}">★<span class="sr">${n} star${n > 1 ? 's' : ''}</span></label>`).join('')}
-    </fieldset>
-    <label class="field"><span>Your vouch <small id="vdCount">0/500</small></span>
-      <textarea class="textarea" name="text" maxlength="500" placeholder="Handled our reports for 6 months, always fair and quick to respond…"></textarea></label>
-    <p class="alert" id="vdErr" hidden></p>
-    <div class="vd-actions"><button type="button" class="btn btn-ghost" id="vdCancel">Cancel</button><button type="submit" class="btn btn-primary" id="vdSend">Send vouch</button></div>
+    <header class="vx-head">
+      <img class="vx-av" src="${esc(avatar)}" alt="" width="46" height="46" referrerpolicy="no-referrer">
+      <div><h2 id="vdTitle">Vouch for ${esc(name)}</h2><p>@${esc(h)}</p></div>
+      <button type="button" class="vx-x" id="vdClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div class="vx-body" id="vxBody">
+      <fieldset class="vx-stars" id="vxStars">
+        <legend>How was it working with them?</legend>
+        <div class="vx-rate">
+          <div class="vx-row">${[1, 2, 3, 4, 5].map((n) => `<input type="radio" name="rating" id="r${n}" value="${n}"><label for="r${n}" data-n="${n}" title="${RATING_WORDS[n]}">${STAR}<span class="sr">${n} star${n > 1 ? 's' : ''}, ${RATING_WORDS[n]}</span></label>`).join('')}</div>
+          <output class="vx-score" id="vxScore" aria-live="polite"><b></b><span>Tap a star</span></output>
+        </div>
+      </fieldset>
+      <label class="vx-field" for="vxText"><span>Your vouch</span><small>What did you work on together, and how was it?</small></label>
+      <div class="vx-text">
+        <textarea id="vxText" name="text" maxlength="500" rows="5" placeholder="Handled our reports for 6 months, always fair and quick to respond…"></textarea>
+        <small class="vx-count" id="vdCount">0/500</small>
+      </div>
+      <p class="vx-err" id="vdErr" role="alert" hidden></p>
+    </div>
+    <div class="vx-done" id="vxDone" hidden>
+      <span class="vx-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+      <b>Vouch sent</b>
+      <p>The StaffCard team checks every vouch. It shows on ${esc(name)}'s card once it's approved, and you'll get a notification.</p>
+    </div>
+    <footer class="vx-foot">
+      <span class="vx-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z"/></svg>Reviewed before it appears</span>
+      <button type="button" class="btn btn-ghost vx-cancel" id="vdCancel">Cancel</button>
+      <button type="submit" class="btn vx-send" id="vdSend">Send vouch</button>
+    </footer>
   </form>
 </dialog>`;
 
@@ -174,6 +197,6 @@ export default async (req, context) => {
     description,
     canonical: url,
     image: img,
-    body: renderBadgeBlock({ ...card, interactive: true }) + likeBar(h, likes) + renderDetails(card) + vouchSection(h, c.displayName) + reportSection(h, c.displayName, REPORT_REASONS),
+    body: renderBadgeBlock({ ...card, interactive: true }) + likeBar(h, likes) + renderDetails(card) + vouchSection(h, c.displayName, img) + reportSection(h, c.displayName, REPORT_REASONS),
   });
 };

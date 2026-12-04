@@ -84,6 +84,20 @@ if (cta) {
   const dlg = document.getElementById('vouchDlg'), form = document.getElementById('vouchForm');
   const err = document.getElementById('vdErr'), count = document.getElementById('vdCount'), send = document.getElementById('vdSend');
   const done = (text) => { msg.textContent = text; btn.remove(); cta.classList.add('done'); };
+  const WORDS = ['', 'Poor', 'Below average', 'Good', 'Great', 'Outstanding'];
+  const score = document.getElementById('vxScore'), stars = [...dlg.querySelectorAll('.vx-row label')];
+  const checked = () => +(form.querySelector('input[name="rating"]:checked')?.value || 0);
+  // Stars light up to the rating; 1–2 coral, 3 gold, 4–5 mint. Hovering previews, leaving shows the pick again.
+  const paint = (n) => {
+    dlg.dataset.tier = n ? (n <= 2 ? 'low' : n === 3 ? 'mid' : 'high') : '';
+    stars.forEach((l, i) => l.classList.toggle('on', i < n));
+    score.querySelector('b').textContent = n ? `${n}.0` : '';
+    score.querySelector('span').textContent = n ? WORDS[n] : 'Tap a star';
+  };
+  stars.forEach((l) => { l.addEventListener('mouseenter', () => paint(+l.dataset.n)); });
+  dlg.querySelector('.vx-row').addEventListener('mouseleave', () => paint(checked()));
+  form.addEventListener('change', (e) => { if (e.target.name === 'rating') { paint(checked()); stars[checked() - 1]?.classList.add('pop'); setTimeout(() => stars.forEach((l) => l.classList.remove('pop')), 260); } });
+  document.getElementById('vdClose').onclick = () => dlg.close();
 
   const state = await fetch(`/api/vouch?handle=${encodeURIComponent(handle)}`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (state?.reason === 'self') { msg.textContent = 'This is your card. Share it with people you have worked with so they can vouch for you.'; btn.textContent = 'Edit your card'; btn.href = '/edit/'; btn.className = 'btn btn-ghost'; }
@@ -102,7 +116,13 @@ if (cta) {
     if (state?.canVouch && btn.isConnected) setTimeout(() => btn.click(), 500);
   }
 
-  form.text.addEventListener('input', () => { count.textContent = `${form.text.value.length}/${VOUCH.max}`; });
+  form.text.addEventListener('input', () => {
+    const n = form.text.value.trim().length;
+    count.textContent = n < VOUCH.min ? `${VOUCH.min - n} more to go` : `${form.text.value.length}/${VOUCH.max}`;
+    count.classList.toggle('ok', n >= VOUCH.min);
+    if (!err.hidden) err.hidden = true;
+  });
+  count.textContent = `At least ${VOUCH.min} characters`;
   document.getElementById('vdCancel').onclick = () => dlg.close();
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   form.addEventListener('submit', async (e) => {
@@ -112,17 +132,25 @@ if (cta) {
     const fail = (t) => { err.textContent = t; err.hidden = false; play('error'); };
     if (!rating) return fail('Pick a star rating.');
     if (text.length < VOUCH.min) return fail(`Write at least ${VOUCH.min} characters so it's useful to others.`);
-    send.classList.add('busy'); send.textContent = 'Sending…';
+    if (send.dataset.sent) { dlg.close(); return; }
+    send.classList.add('busy'); send.textContent = 'Sending…'; send.disabled = true;
     try {
       const r = await fetch('/api/vouch', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, rating, text }) });
       const data = await r.json().catch(() => ({}));
       if (r.status === 401) { location.href = `/api/auth/login?next=${encodeURIComponent('/u/' + handle)}`; return; }
       if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
-      dlg.close();
+      // Sent: the dialog turns into a short confirmation; "Done" closes it.
+      form.classList.add('sent');
+      document.getElementById('vxBody').hidden = true;
+      document.getElementById('vxDone').hidden = false;
+      send.dataset.sent = '1'; send.classList.remove('busy'); send.disabled = false; send.textContent = 'Done';
+      document.getElementById('vdCancel').hidden = true;
+      play('success');
       done('Thanks! Your vouch is waiting for review and appears on the card once approved.');
-      toast('Vouch sent for review');
+      send.focus();
+      return;
     } catch (ex) { fail(ex.message); }
-    finally { send.classList.remove('busy'); send.textContent = 'Send vouch'; }
+    send.classList.remove('busy'); send.disabled = false; send.textContent = 'Send vouch';
   });
 }
 
