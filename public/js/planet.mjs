@@ -11,7 +11,7 @@ import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 
-const ASSETS = 'https://api.getlayers.ai/storage/v1/object/public/public/assets/ascend-d9857ad1f2';
+const ASSETS = '/assets/planet';
 const LAYERS = { TORUS: 1, BLOOM: 2, ALL: 3 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const vec = (hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); };
@@ -188,7 +188,7 @@ gl_FragColor.a *= mix(cn, 1.0, ce) * uOpacity * cd;`);
   /* planet */
   const planetTimeU = { value: 0 };
   let entryStart = -1;
-  const draco = new DRACOLoader(); draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.5/');
+  const draco = new DRACOLoader(); draco.setDecoderPath('/vendor/draco/');
   const gltf = new GLTFLoader(); gltf.setDRACOLoader(draco);
   const firstMesh = (root) => { let m = null; root.traverse((o) => { if (!m && o.isMesh) m = o; }); return m; };
   gltf.load(`${ASSETS}/planet-lights.glb`, (lights) => {
