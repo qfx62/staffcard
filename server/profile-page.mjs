@@ -7,7 +7,10 @@ import { withAuthors } from './vouch-authors.mjs';
 import { countLikes } from './like.mjs';
 import { REPORT_REASONS } from './report.mjs';
 
-const shell = ({ title, description, canonical, image, body, status = 200, noindex = false, sky = null }) =>
+// JSON-LD inside <script>: escape '<' so text from a card can never close the tag.
+const ldJson = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
+
+const shell = ({ title, description, canonical, image, body, status = 200, noindex = false, sky = null, ld = null }) =>
   new Response(`<!doctype html>
 <html lang="en">
 <head>
@@ -23,6 +26,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <meta property="og:description" content="${esc(description)}">
 ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ''}
 ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter:card" content="summary">` : ''}
+${ld ? `<script type="application/ld+json">${ldJson(ld)}</script>` : ''}
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -138,12 +142,25 @@ export default async (req, context) => {
   const card = { profile: { handle: h, avatarUrl: image, content: c, url: urlFor(h, req), coverUrl: coverUrl(id, acc.appearance) }, appearance: acc.appearance, verification: acc.verification, vouches };
 
   const t = cardColors(acc.appearance);
+  const url = urlFor(h, req), img = image.startsWith('http') ? image : `${origin}${image}`;
+  const likes = await countLikes(id);
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'ProfilePage', url, name: `${c.displayName} (@${h}) · StaffCard`,
+    ...(acc.user.updatedAt ? { dateModified: acc.user.updatedAt } : {}),
+    isPartOf: { '@type': 'WebSite', name: 'StaffCard', url: `${origin}/` },
+    mainEntity: {
+      '@type': 'Person', name: c.displayName, alternateName: `@${h}`, identifier: h, url, image: img, description,
+      ...(c.headline ? { jobTitle: c.headline } : {}),
+      interactionStatistic: { '@type': 'InteractionCounter', interactionType: 'https://schema.org/LikeAction', userInteractionCount: likes },
+    },
+  };
   return shell({
+    ld,
     sky: { from: t.from, via: t.via, to: t.to },
     title: `${c.displayName} (@${h}) · StaffCard`,
     description,
-    canonical: urlFor(h, req),
-    image: image.startsWith('http') ? image : `${origin}${image}`,
-    body: renderBadgeBlock({ ...card, interactive: true }) + likeBar(h, await countLikes(id)) + renderDetails(card) + vouchSection(h, c.displayName) + reportSection(h, c.displayName, REPORT_REASONS),
+    canonical: url,
+    image: img,
+    body: renderBadgeBlock({ ...card, interactive: true }) + likeBar(h, likes) + renderDetails(card) + vouchSection(h, c.displayName) + reportSection(h, c.displayName, REPORT_REASONS),
   });
 };

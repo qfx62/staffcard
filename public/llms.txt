@@ -1,0 +1,20 @@
+# StaffCard
+
+> StaffCard (https://staffcard.me) is a free, verified staff CV for Discord. Each member gets one public card at staffcard.me/u/<handle> that lists the Discord staff roles they have held (moderator, admin, support, developer and more), shows which roles the StaffCard team verified, and shows vouches from people they worked with. Server owners use the link to check a staff applicant in seconds, and can browse staff or list their server as hiring on the Explore page.
+
+Key facts:
+
+- Free for staff and for servers. No bot has to be installed; sign-in is with Discord.
+- Roles are verified by hand: a reviewer confirms each role with the server (owner or admin team, public staff list, or proof the member sends). Verified roles get a green Verified badge. Members cannot verify their own roles.
+- Vouches: anyone signed in with Discord can leave one vouch with a star rating per card. Every vouch is reviewed before it appears. Alts, vouch-for-vouch trades and paid vouches are rejected. Only approved vouches count towards the rating.
+- Explore (https://staffcard.me/explore/) lists Discord servers looking for staff and staff cards. Listings are checked by the team before they go live.
+- Spotlight is an optional paid placement at the top of Explore. It never changes verification or reviews.
+
+## Pages
+
+- [Home](https://staffcard.me/): what StaffCard is, features and FAQ
+- [Explore](https://staffcard.me/explore/): servers hiring staff and staff cards
+- [Verification policy](https://staffcard.me/verification/): how roles and vouches are checked
+- [About](https://staffcard.me/about/): who runs StaffCard and how to contact the team
+- [Create a card](https://staffcard.me/signup/)
+- [Privacy](https://staffcard.me/privacy/) and [Terms](https://staffcard.me/terms/)

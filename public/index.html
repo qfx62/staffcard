@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StaffCard · Your staff history, proven</title>
-<meta name="description" content="One verified card with every Discord staff role you've held and every vouch you've earned. Share one link in any application.">
+<title>StaffCard · Verified Discord staff CV with real vouches</title>
+<meta name="description" content="StaffCard is a free, verified staff CV for Discord. Show every moderator, admin and support role you've held, verified by our team, plus vouches from real people. One link for every staff application.">
 <meta name="theme-color" content="#05040f">
 <meta property="og:title" content="StaffCard · Your staff history, proven">
 <meta property="og:description" content="Verified staff roles and real vouches on one link.">
@@ -15,6 +15,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://staffcard.me/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://staffcard.me/#org", "name": "StaffCard", "url": "https://staffcard.me/", "logo": "https://staffcard.me/logo.png", "description": "Verified staff CVs for Discord: staff roles checked by a review team and vouches from real people."}, {"@type": "WebSite", "@id": "https://staffcard.me/#site", "name": "StaffCard", "url": "https://staffcard.me/", "publisher": {"@id": "https://staffcard.me/#org"}}, {"@type": "WebApplication", "name": "StaffCard", "url": "https://staffcard.me/", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "description": "Make a verified Discord staff CV with your moderator, admin and support roles and approved vouches, and share it with one link.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "publisher": {"@id": "https://staffcard.me/#org"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is StaffCard?", "acceptedAnswer": {"@type": "Answer", "text": "StaffCard is a free, verified staff CV for Discord. Your card at staffcard.me/u/yourname shows every staff role you've held, such as moderator, admin, support or developer, which of them our team verified, and vouches from people you worked with."}}, {"@type": "Question", "name": "How do I prove my Discord staff experience?", "acceptedAnswer": {"@type": "Answer", "text": "Add each role to your card. A StaffCard reviewer confirms it with the server, for example with its owner or admin team, its public staff list, or proof you send when we ask. Confirmed roles get a green Verified badge. You can't mark your own roles as verified."}}, {"@type": "Question", "name": "How do vouches work?", "acceptedAnswer": {"@type": "Answer", "text": "Anyone signed in with Discord can leave one vouch with a star rating on a published card. A reviewer checks every vouch before it appears. Alts, vouch-for-vouch trades and paid vouches are rejected, and only approved vouches count towards the rating."}}, {"@type": "Question", "name": "How do Discord servers find staff on StaffCard?", "acceptedAnswer": {"@type": "Answer", "text": "Server owners open a candidate's StaffCard link to check their roles and vouches in seconds. They can also browse staff and list their server as hiring on the Explore page."}}, {"@type": "Question", "name": "Is StaffCard free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Making a card, verification, vouches and listing a server are free. Spotlight, which shows a server or card at the top of Explore, is optional and paid."}}, {"@type": "Question", "name": "Do I need to add a bot to my server?", "acceptedAnswer": {"@type": "Answer", "text": "No. StaffCard works with a link and Discord sign-in. Servers can add an optional vouch panel, but nothing has to be installed."}}]}]}</script>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -197,6 +198,21 @@ html.planet-fallback .planet-canvas{visibility:hidden}
   .dash-bar{transform:none}
   .dashboard.in .dash-bar,.dash-live::before{animation:none}
 }
+.faq-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(32px,6vw,80px);align-items:start}
+.faq-head{position:sticky;top:32px}
+.faq-head h2{font-size:clamp(30px,4.4vw,50px);font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.faq-head p{margin-top:18px;color:#c9c4e6;font-size:17px;line-height:1.6}
+.faq-head a{color:var(--accent-hi);text-decoration:underline;text-underline-offset:3px}
+.faq-list{border-top:1px solid var(--line-strong)}
+.faq-item{border-bottom:1px solid var(--line-strong)}
+.faq-item summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;padding:22px 4px;font-size:18px;font-weight:600;transition:color .2s}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:"+";flex:none;font-weight:500;color:var(--accent);transition:transform .25s ease}
+.faq-item[open] summary::after{transform:rotate(45deg)}
+.faq-item summary:hover{color:var(--accent-hi)}
+.faq-item summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.faq-item p{padding:0 4px 24px;color:var(--muted);font-size:16px;line-height:1.65;max-width:62ch}
+@media (max-width:820px){.faq-grid{grid-template-columns:1fr}.faq-head{position:static}}
 </style>
 </head>
 <body>
@@ -232,7 +248,7 @@ setTimeout(window.planetFallback, 6000);
       <div class="nav-links">
         <a href="#features">Features</a>
         <a href="#how">How it works</a>
-        <a href="#servers">For servers</a>
+        <a href="#servers">For servers</a><a href="#faq">FAQ</a>
         <a href="explore/">Explore</a>
         <a href="#cta">Get started</a>
       </div>
@@ -364,6 +380,24 @@ setTimeout(window.planetFallback, 6000);
       <div class="stat" data-reveal style="--rd:80ms"><div class="stat-value">2-step</div><div class="stat-label">Vouch verification</div></div>
       <div class="stat" data-reveal style="--rd:160ms"><div class="stat-value">100%</div><div class="stat-label">Roles reviewed by hand</div></div>
       <div class="stat" data-reveal style="--rd:240ms"><div class="stat-value">Free</div><div class="stat-label">For staff and servers</div></div>
+    </div>
+  </section>
+
+  <!-- SECTION 3b · FAQ -->
+  <section class="section faq" id="faq" aria-labelledby="faqTitle">
+    <div class="faq-grid">
+      <div class="faq-head">
+        <h2 id="faqTitle" data-reveal>Questions people ask</h2>
+        <p data-reveal style="--rd:80ms">Still unsure? Read the <a href="/verification/">verification policy</a> or <a href="/about/#contact">ask us</a>.</p>
+      </div>
+      <div class="faq-list" data-reveal style="--rd:140ms">
+        <details class="faq-item"><summary>What is StaffCard?</summary><p>StaffCard is a free, verified staff CV for Discord. Your card at staffcard.me/u/yourname shows every staff role you've held, such as moderator, admin, support or developer, which of them our team verified, and vouches from people you worked with.</p></details>
+        <details class="faq-item"><summary>How do I prove my Discord staff experience?</summary><p>Add each role to your card. A StaffCard reviewer confirms it with the server, for example with its owner or admin team, its public staff list, or proof you send when we ask. Confirmed roles get a green Verified badge. You can't mark your own roles as verified.</p></details>
+        <details class="faq-item"><summary>How do vouches work?</summary><p>Anyone signed in with Discord can leave one vouch with a star rating on a published card. A reviewer checks every vouch before it appears. Alts, vouch-for-vouch trades and paid vouches are rejected, and only approved vouches count towards the rating.</p></details>
+        <details class="faq-item"><summary>How do Discord servers find staff on StaffCard?</summary><p>Server owners open a candidate's StaffCard link to check their roles and vouches in seconds. They can also browse staff and list their server as hiring on the Explore page.</p></details>
+        <details class="faq-item"><summary>Is StaffCard free?</summary><p>Yes. Making a card, verification, vouches and listing a server are free. Spotlight, which shows a server or card at the top of Explore, is optional and paid.</p></details>
+        <details class="faq-item"><summary>Do I need to add a bot to my server?</summary><p>No. StaffCard works with a link and Discord sign-in. Servers can add an optional vouch panel, but nothing has to be installed.</p></details>
+      </div>
     </div>
   </section>
 
