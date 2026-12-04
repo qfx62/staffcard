@@ -6,6 +6,7 @@
 //   queue/vouch/{vouchId}           vouch waiting for staff
 //   vouchedby/{targetId}:{authorId} one vouch per author per card
 import { emit } from './events.mjs';
+import { notify } from './notify.mjs';
 import { env, store } from './server.mjs';
 
 /** Staff are listed by Discord ID in the STAFF_DISCORD_IDS secret (comma separated). */
@@ -72,6 +73,9 @@ export async function decide(key, decision, note, staffId) {
     await s.setJSON(`verification/${item.ownerId}`, v);
     await emit(approve ? 'role_verified' : 'role_rejected', { key, ownerId: item.ownerId, handle: item.handle, roleId: item.roleId,
       server: item.server, role: item.role, note: cleanNote || null, staffId });
+    await notify(item.ownerId, approve
+      ? { kind: 'role_verified', title: `${item.role} at ${item.server} is verified`, text: 'It now shows a verified tick on your card.', link: '/edit/#history' }
+      : { kind: 'role_rejected', title: `${item.role} at ${item.server} needs changes`, text: cleanNote || 'Check the role details and save it again to resubmit.', link: '/edit/#history' });
   } else {
     if (approve) {
       const rec = (await s.get(`vouches/${item.targetId}`, { type: 'json' })) || { approved: [] };
@@ -82,8 +86,17 @@ export async function decide(key, decision, note, staffId) {
     }
     await emit(approve ? 'vouch_approved' : 'vouch_rejected', { key, note: cleanNote || null, targetId: item.targetId, targetHandle: item.targetHandle, targetName: item.targetName,
       authorId: item.authorId, authorName: item.authorName, rating: item.rating, text: approve ? item.text : null, staffId });
+    const target = item.targetHandle ? `@${item.targetHandle}` : item.targetName;
+    if (approve) {
+      await notify(item.targetId, { kind: 'vouch_received', title: `${item.authorName} vouched for you (${item.rating}★)`, text: item.text, link: '/edit/#vouches' });
+      await notify(item.authorId, { kind: 'vouch_approved', title: `Your vouch for ${target} was approved`, text: 'It now shows on their card.', link: item.targetHandle ? `/u/${item.targetHandle}` : null });
+    } else {
+      await notify(item.authorId, { kind: 'vouch_rejected', title: `Your vouch for ${target} wasn't approved`, text: cleanNote || 'Vouches need to describe real work you did together.', link: null });
+    }
   }
-  await s.setJSON(`reviewlog/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, { key, kind: item.kind, decision: approve ? 'approve' : 'reject', note: cleanNote, staffId, at: new Date().toISOString() });
+  await s.setJSON(`reviewlog/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, { key, kind: item.kind, decision: approve ? 'approve' : 'reject', note: cleanNote, staffId, at: new Date().toISOString(),
+    authorId: item.authorId || null, ownerId: item.ownerId || item.targetId || null,
+    title: item.kind === 'role' ? `${item.role} at ${item.server}` : `${item.authorName} → ${item.targetHandle ? '@' + item.targetHandle : item.targetName}` });
   await s.delete(key);
   return { ok: true };
 }

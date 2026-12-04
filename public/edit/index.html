@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=21">
+<link rel="stylesheet" href="/css/app.css?v=22">
 </head>
 <body class="dash-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -28,6 +28,8 @@
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
 </svg>
 
@@ -48,7 +50,9 @@
     <p class="side-label">Other</p>
     <nav class="side-nav side-sub">
       <a id="viewCard" target="_blank" rel="noopener"><svg><use href="#i-eye"/></svg>View my card</a>
+      <a href="/explore/"><svg><use href="#i-search"/></svg>Explore</a>
       <a href="/verification/" target="_blank" rel="noopener"><svg><use href="#i-book"/></svg>How verification works</a>
+      <a href="/admin/" id="teamLink" hidden><svg><use href="#i-shield"/></svg>Team dashboard</a>
     </nav>
     <div class="side-cta" id="sideCta">
       <p><svg><use href="#i-share"/></svg><b id="ctaTitle">Publish your card</b></p>
@@ -69,6 +73,7 @@
       <button type="button" class="dash-menu" id="menuBtn" aria-label="Open menu"><svg><use href="#i-menu"/></svg></button>
       <div class="dash-title"><h1 id="viewTitle">Overview</h1><p id="viewSub"></p></div>
       <div class="dash-actions">
+        <div class="bell" id="bell"></div>
         <span class="status-chip" id="status"><i></i><span>Draft</span></span>
         <span class="msg" id="msg" role="status" aria-live="polite"></span>
         <button type="button" class="btn btn-ghost btn-sm" id="save">Save</button>
@@ -77,6 +82,7 @@
     </header>
 
     <div class="dash-body">
+      <p class="suspended-bar" id="suspendedBar" hidden></p>
       <form class="dash-views" id="form" novalidate>
 
         <!-- ============ Overview ============ -->
@@ -326,9 +332,10 @@
 import {
   AVAILABILITY, COSMETICS, COVER_PRESETS, DECORATIONS, DEFAULT_THEME, LIMITS, LINK_ICONS, THEMES, VERIFY_STATES,
   cleanAppearance, decorationUrl, cleanContent, detectLinkIcon, esc, linkIconUrl, renderBadgeBlock, toast, wireAvatarFallback, wireTilt,
-} from '/js/shared.mjs?v=18';
+} from '/js/shared.mjs?v=19';
 import { enhanceDateInputs } from '/js/datepicker.mjs';
 import { mountLogoField } from '/js/logo-upload.mjs';
+import { mountBell } from '/js/bell.mjs?v=1';
 import { isOn as sfxOn, play, setOn as setSfx } from '/js/sfx.mjs?v=2';
 wireAvatarFallback();
 
@@ -871,6 +878,9 @@ function init() {
   $('setDiscord').textContent = `@${me.user.discordUsername}`;
   $('sfxToggle').checked = sfxOn();
   $('loading').hidden = true; $('app').hidden = false;
+  if (me.team) $('teamLink').hidden = false;
+  if (me.suspended) { $('suspendedBar').hidden = false; $('suspendedBar').textContent = `Your card was hidden by the StaffCard team${me.suspended.reason ? `: ${me.suspended.reason}` : '.'} Open a ticket in our Discord to appeal.`; }
+  mountBell($('bell'));
   updateStatus();
   show(location.hash.slice(1) || 'overview', { push: false });
   setMsg(me.user.status === 'published' ? '' : 'All changes are private until you publish.');

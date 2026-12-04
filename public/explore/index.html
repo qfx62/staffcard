@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore · StaffCard</title>
+<meta name="description" content="Find Discord servers looking for staff, and staff with verified roles and real vouches.">
+<meta name="theme-color" content="#05040f">
+<link rel="canonical" href="https://staffcard.pages.dev/explore/">
+<meta property="og:title" content="Explore · StaffCard">
+<meta property="og:description" content="Servers looking for staff, and staff with verified roles and real vouches.">
+<meta property="og:image" content="https://staffcard.pages.dev/og.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=22">
+</head>
+<body>
+<nav class="nav">
+  <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+  <div class="nav-right" id="navRight"><a class="btn btn-ghost btn-sm" href="/signup">Create your card</a></div>
+</nav>
+<main class="ex-main">
+  <header class="ex-hero">
+    <h1>Find your next <em id="heroWord">team</em></h1>
+    <p id="heroSub">Servers looking for staff, and staff with verified roles and real vouches.</p>
+    <div class="ex-tabs" role="tablist" aria-label="What to explore">
+      <button type="button" role="tab" id="tabServers" data-tab="servers" aria-selected="true" aria-controls="panel">Servers hiring</button>
+      <button type="button" role="tab" id="tabStaff" data-tab="staff" aria-selected="false" aria-controls="panel">Staff</button>
+    </div>
+  </header>
+
+  <section id="panel" role="tabpanel">
+    <div class="ex-mine" id="mine" hidden></div>
+    <div class="ex-bar">
+      <label class="ex-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        <span class="sr">Search</span><input id="q" type="search" placeholder="Search servers" autocomplete="off"></label>
+      <label><span class="sr">Sort</span><select class="select" id="sort"></select></label>
+      <a class="btn btn-primary btn-sm" id="primaryAction" href="/explore/apply/">List your server</a>
+    </div>
+    <div class="ex-filters" id="filters" aria-label="Filter"></div>
+    <div class="ex-grid" id="grid" aria-live="polite"><div class="ex-empty"><b>Loading…</b></div></div>
+    <aside class="ex-promo" id="promo" hidden></aside>
+  </section>
+</main>
+<footer class="app-foot">Listings are checked by the StaffCard team before they go live. <a href="/">What is StaffCard?</a></footer>
+
+<dialog class="vdlg" id="featDlg" aria-labelledby="ftTitle">
+  <form id="featForm" novalidate>
+    <h2 id="ftTitle">Get featured</h2>
+    <p class="vd-sub" id="ftSub"></p>
+    <label class="field" id="ftServerField"><span>Server</span><select class="select" name="guildId" id="ftServer"></select></label>
+    <label class="field"><span>How long</span><select class="select" name="months">
+      <option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></label>
+    <label class="field"><span>Anything we should know? <small>optional</small></span><textarea class="textarea" name="note" maxlength="400" style="min-height:80px"></textarea></label>
+    <p class="vd-sub" style="margin:0">After you send this, our team messages you on Discord about payment and switches it on.</p>
+    <p class="alert" id="ftErr" hidden></p>
+    <div class="vd-actions"><button type="button" class="btn btn-ghost" id="ftCancel">Cancel</button><button type="submit" class="btn ex-gold" id="ftSend">Send request</button></div>
+  </form>
+</dialog>
+<script type="module" src="/js/explore.mjs?v=1"></script>
+</body>
+</html>

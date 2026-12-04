@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>List your server · StaffCard</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05040f">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=22">
+</head>
+<body>
+<nav class="nav">
+  <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+  <div class="nav-right"><a class="btn btn-ghost btn-sm" href="/explore/">Back to Explore</a></div>
+</nav>
+<main class="ex-main" style="max-width:760px">
+  <header class="ex-hero" style="padding-bottom:10px">
+    <h1 id="title">List your <em>server</em></h1>
+    <p>Tell staff what you're looking for. Our team checks every listing, then it's live on Explore for 30 days.</p>
+  </header>
+  <p class="loading" id="loading">Loading…</p>
+  <div class="panel" id="signin" hidden style="text-align:center">
+    <h3 style="font-size:20px">Sign in to list your server</h3>
+    <p class="lead" style="margin-bottom:18px">We use Discord to know who owns the listing. We only see your Discord name and picture.</p>
+    <a class="btn btn-discord" href="/api/auth/login?next=%2Fexplore%2Fapply%2F">Sign in with Discord</a>
+  </div>
+  <form class="panel" id="form" novalidate hidden style="display:grid;gap:18px">
+    <label class="field"><span>Server invite <small>never expires</small></span>
+      <input class="input" name="invite" placeholder="discord.gg/yourserver" autocomplete="off" spellcheck="false"></label>
+    <div class="ap-preview" id="preview" hidden></div>
+    <label class="field"><span>Title <small id="cTitle">0/80</small></span>
+      <input class="input" name="title" maxlength="80" placeholder="Looking for active moderators (EU time)"></label>
+    <div class="field"><span>Positions you're looking for <small>up to 6</small></span><div class="ap-roles" id="roles"></div></div>
+    <label class="field"><span>About the server and the job <small id="cDesc">0/1200</small></span>
+      <textarea class="textarea" name="description" maxlength="1200" placeholder="What's your server about? What would staff do? How much time does it take?"></textarea></label>
+    <label class="field"><span>Requirements <small>optional</small></span>
+      <textarea class="textarea" name="requirements" maxlength="600" style="min-height:80px" placeholder="Age 16+, 2 hours a day, past mod experience, a StaffCard…"></textarea></label>
+    <div class="ap-grid">
+      <label class="field"><span>Language</span><select class="select" name="language" id="language"></select></label>
+    </div>
+    <p class="alert" id="err" hidden></p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center">
+      <div id="manage" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+      <button type="submit" class="btn btn-primary" id="send">Send for review</button>
+    </div>
+    <p class="vd-sub" style="margin:0">Rules: a real server you own or manage, honest member count, no paid staff positions or NSFW servers. Listings that break them are removed.</p>
+  </form>
+</main>
+<script type="module">
+import { esc, toast } from '/js/shared.mjs?v=19';
+const $ = (id) => document.getElementById(id);
+const form = $('form');
+const editId = new URLSearchParams(location.search).get('edit');
+const mine = await fetch('/api/explore/mine', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => null);
+$('loading').hidden = true;
+if (!mine?.signedIn) { $('signin').hidden = false; }
+else {
+  form.hidden = false;
+  $('roles').innerHTML = mine.roles.map((r) => `<label><input type="checkbox" name="roles" value="${esc(r)}"><span>${esc(r)}</span></label>`).join('');
+  $('language').innerHTML = mine.languages.map((l) => `<option>${esc(l)}</option>`).join('');
+  const l = editId && mine.listings.find((x) => x.id === editId);
+  if (l) {
+    $('title').innerHTML = `Manage <em>${esc(l.guildName)}</em>`;
+    form.invite.value = `discord.gg/${l.inviteCode}`; form.elements.title.value = l.title; form.description.value = l.description;
+    form.requirements.value = l.requirements || ''; form.language.value = l.language;
+    for (const box of form.querySelectorAll('input[name="roles"]')) box.checked = l.roles.includes(box.value);
+    $('send').textContent = 'Save changes';
+    const status = l.status === 'live' ? `Live until ${new Date(l.expiresAt).toLocaleDateString()}` : l.status === 'pending' ? 'Waiting for review' : `Not approved${l.note ? `: ${l.note}` : ''}`;
+    $('preview').hidden = false;
+    $('preview').innerHTML = `<img src="${esc(l.icon || '/logo.png')}" alt=""><div><b>${esc(l.guildName)}</b><br><small style="color:var(--muted)">${esc(status)}. Saving changes sends it for review again.</small></div>`;
+    const daysLeft = l.expiresAt ? (Date.parse(l.expiresAt) - Date.now()) / 864e5 : 99;
+    $('manage').innerHTML = `${l.status === 'live' && daysLeft <= 7 ? '<button type="button" class="btn btn-ghost btn-sm" data-act="renew">Renew 30 days</button>' : ''}<button type="button" class="btn btn-ghost btn-sm" data-act="remove">Remove listing</button>`;
+    $('manage').onclick = async (e) => {
+      const act = e.target.closest('button')?.dataset.act;
+      if (!act || (act === 'remove' && !confirm(`Remove ${l.guildName} from Explore?`))) return;
+      const r = await fetch('/api/explore/listing-action', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ guildId: l.id, action: act }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return toast(d.error || 'Something went wrong.');
+      if (act === 'remove') location.href = '/explore/'; else { toast('Renewed for 30 more days.'); setTimeout(() => location.reload(), 900); }
+    };
+  }
+  const count = (el, out, max) => { const f = () => { out.textContent = `${el.value.length}/${max}`; }; el.addEventListener('input', f); f(); };
+  count(form.elements.title, $('cTitle'), 80); count(form.description, $('cDesc'), 1200);
+  form.addEventListener('change', (e) => {
+    if (e.target.name !== 'roles') return;
+    if (form.querySelectorAll('input[name="roles"]:checked').length > 6) { e.target.checked = false; toast('Pick up to 6 positions.'); }
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const send = $('send'), err = $('err');
+    err.hidden = true; send.classList.add('busy');
+    const body = { invite: form.invite.value, title: form.elements.title.value, description: form.description.value, requirements: form.requirements.value,
+      language: form.language.value, roles: [...form.querySelectorAll('input[name="roles"]:checked')].map((x) => x.value) };
+    try {
+      const r = await fetch('/api/explore/listing', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { if (d.field && form.elements[d.field]?.focus) form.elements[d.field].focus(); throw new Error(d.error || 'Something went wrong.'); }
+      toast(d.message, { ms: 4000 });
+      setTimeout(() => { location.href = '/explore/'; }, 1400);
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    finally { send.classList.remove('busy'); }
+  });
+}
+</script>
+</body>
+</html>

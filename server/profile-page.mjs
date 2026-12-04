@@ -1,10 +1,11 @@
 // Public portfolio: GET /u/:handle
 // Serves published profiles only. Drafts, unknown and reserved handles get the 404 page.
-import { AVAILABILITY, cardColors, esc, handleKey, handleProblem, renderBadgeBlock, renderDetails } from '../public/js/shared.mjs';
+import { AVAILABILITY, cardColors, esc, handleKey, handleFormatProblem, renderBadgeBlock, renderDetails } from '../public/js/shared.mjs';
 import { coverUrl } from './cover.mjs';
 import { SECURITY_HEADERS, avatarUrl, loadAccount, ownerOfHandle, siteConfig, urlFor } from './server.mjs';
 import { withAuthors } from './vouch-authors.mjs';
 import { countLikes } from './like.mjs';
+import { REPORT_REASONS } from './report.mjs';
 
 const shell = ({ title, description, canonical, image, body, status = 200, noindex = false, sky = null }) =>
   new Response(`<!doctype html>
@@ -25,18 +26,18 @@ ${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=21">
+<link rel="stylesheet" href="/css/app.css?v=22">
 ${sky ? `<script type="importmap">{"imports":{"three":"/vendor/three@0.143.0/build/three.module.js","three/examples/jsm/":"/vendor/three@0.143.0/examples/jsm/"}}</script>` : ''}
 </head>
 <body class="app${sky ? ' has-sky' : ''}">
 ${sky ? `<canvas class="sky" aria-hidden="true" data-from="${esc(sky.from)}" data-via="${esc(sky.via)}" data-to="${esc(sky.to)}"></canvas><div class="sky-veil" aria-hidden="true"></div>` : ''}
 <nav class="nav">
   <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
-  <a class="btn btn-ghost" href="/signup">Create your card</a>
+  <div class="nav-right"><a class="btn btn-ghost btn-sm" href="/explore/">Explore</a><a class="btn btn-ghost btn-sm" href="/signup">Create your card</a></div>
 </nav>
 <main class="profile-main">${body}</main>
 <footer class="app-foot">Roles and vouches marked verified are checked by StaffCard's team. <a href="/">What is StaffCard?</a></footer>
-<script type="module" src="/js/profile.mjs?v=17"></script>
+<script type="module" src="/js/profile.mjs?v=18"></script>
 </body>
 </html>`, {
     status,
@@ -77,27 +78,49 @@ const likeBar = (h, count) => `
 </div>`;
 
 const notFound = () => shell({
-  title: 'Profile not found · StaffCard',
+  title: 'Card not found · StaffCard',
   description: 'This StaffCard does not exist or is not published.',
   noindex: true, status: 404,
-  body: `<section class="notfound">
-    <img src="/logo.png" alt="" width="72" height="72">
+  body: `<section class="nf">
+    <div class="nf-orbit" aria-hidden="true"><span class="nf-ring"></span><span class="nf-ring r2"></span><span class="nf-moon"></span>
+      <b class="nf-code">4<i class="nf-zero"><img src="/logo.png" alt="" width="64" height="64"></i>4</b></div>
     <h1>No card here</h1>
-    <p>This StaffCard doesn't exist or isn't published yet.</p>
-    <a class="btn btn-primary" href="/signup">Create your own card</a>
+    <p>This StaffCard doesn't exist, isn't published yet, or was taken down.</p>
+    <div class="nf-links">
+      <a class="btn btn-primary btn-sm" href="/explore/">Explore staff</a>
+      <a class="btn btn-ghost btn-sm" href="/signup">Create your own card</a>
+      <a class="btn btn-ghost btn-sm" href="/">Home</a>
+    </div>
   </section>`,
 });
+
+const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>';
+const reportSection = (h, name, reasons) => `
+<div class="report-link"><a id="reportBtn" href="/api/auth/login?next=${encodeURIComponent('/u/' + h)}">${FLAG}Report this card</a></div>
+<dialog class="vdlg" id="reportDlg" aria-labelledby="rpTitle">
+  <form id="reportForm" novalidate data-handle="${esc(h)}">
+    <h2 id="rpTitle">Report ${esc(name)}</h2>
+    <p class="vd-sub">Only StaffCard admins see reports. ${esc(name)} won't know who reported them.</p>
+    <fieldset class="rp-reasons"><legend>What's wrong?</legend>
+      ${Object.entries(reasons).map(([k, v]) => `<label><input type="radio" name="reason" value="${k}">${esc(v)}</label>`).join('')}
+    </fieldset>
+    <label class="field"><span>Details <small id="rpCount">0/1000</small></span>
+      <textarea class="textarea" name="text" maxlength="1000" placeholder="What did you notice? Links or names help us check it."></textarea></label>
+    <p class="alert" id="rpErr" hidden></p>
+    <div class="vd-actions"><button type="button" class="btn btn-ghost" id="rpCancel">Cancel</button><button type="submit" class="btn rp-send" id="rpSend">Send report</button></div>
+  </form>
+</dialog>`;
 
 export default async (req, context) => {
   const raw = context.params.handle || '';
   const h = handleKey(raw);
-  if (handleProblem(h)) return notFound();
+  if (handleFormatProblem(h)) return notFound();
   if (raw !== h) return new Response(null, { status: 301, headers: { location: `/u/${h}` } });
 
   const id = await ownerOfHandle(h);
   if (!id) return notFound();
   const acc = await loadAccount(id);
-  if (!acc || acc.user.status !== 'published' || acc.user.handle !== h) return notFound();
+  if (!acc || acc.user.status !== 'published' || acc.user.suspended || acc.user.handle !== h) return notFound();
 
   const { origin } = siteConfig(req);
   const c = acc.content;
@@ -121,6 +144,6 @@ export default async (req, context) => {
     description,
     canonical: urlFor(h, req),
     image: image.startsWith('http') ? image : `${origin}${image}`,
-    body: renderBadgeBlock({ ...card, interactive: true }) + likeBar(h, await countLikes(id)) + renderDetails(card) + vouchSection(h, c.displayName),
+    body: renderBadgeBlock({ ...card, interactive: true }) + likeBar(h, await countLikes(id)) + renderDetails(card) + vouchSection(h, c.displayName) + reportSection(h, c.displayName, REPORT_REASONS),
   });
 };

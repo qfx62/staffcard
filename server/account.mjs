@@ -9,6 +9,7 @@ import { INTENTS, cleanAppearance, cleanContent, handleKey, handleProblem, onboa
 import { accountView, clearSessionCookie, fail, json, loadAccount, ownerOfHandle, sameOrigin, sessionUser, siteConfig, store, urlFor } from './server.mjs';
 import { deleteAccount } from './delete-account.mjs';
 import { countLikes } from './like.mjs';
+import { perms } from './perms.mjs';
 import { syncRoles } from './review.mjs';
 import { settleLogos } from './server-logo.mjs';
 import { withAuthors } from './vouch-authors.mjs';
@@ -65,7 +66,9 @@ export default async (req) => {
   if (pathname === '/api/me' && method === 'GET') {
     // The dashboard shows who vouched (name, @handle, picture), like the public card.
     const approved = await withAuthors(acc.vouches?.approved, siteConfig(req).origin, 200);
-    return json({ ...accountView({ ...acc, vouches: { ...acc.vouches, approved } }, req), likes: await countLikes(id) });
+    const p = await perms(id);
+    return json({ ...accountView({ ...acc, vouches: { ...acc.vouches, approved } }, req), likes: await countLikes(id), team: p.any ? p : null,
+      suspended: acc.user.suspended ? { reason: acc.user.suspended.reason || null } : null });
   }
 
   /* ---- DELETE /api/me {confirm:"delete"}: delete the account and everything on it ---- */
@@ -134,6 +137,7 @@ export default async (req) => {
       const body = await readJson(req);
       if (!acc.user.handle) return fail(409, 'Claim a handle first.');
       if (body?.action === 'publish') {
+        if (acc.user.suspended) return fail(403, 'Your card was hidden by the StaffCard team. Open a ticket in our Discord to appeal.');
         const { errors } = cleanContent(acc.content);
         if (errors.length) return fail(422, errors[0], { errors });
         const user = { ...acc.user, status: 'published', publishedAt: acc.user.publishedAt || new Date().toISOString(), updatedAt: new Date().toISOString() };

@@ -1,5 +1,5 @@
 // Public profile page: Share button + "Leave a vouch".
-import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=18';
+import { VOUCH, animateStats, fitCard, toast, wireAvatarFallback, wireDetails, wireExpanders, wireShare, wireTilt } from './shared.mjs?v=19';
 import { play } from './sfx.mjs?v=2';
 wireAvatarFallback();
 
@@ -123,5 +123,42 @@ if (cta) {
       toast('Vouch sent for review');
     } catch (ex) { fail(ex.message); }
     finally { send.classList.remove('busy'); send.textContent = 'Send vouch'; }
+  });
+}
+
+/* ---------- report this card (only admins see reports) ---------- */
+const reportBtn = document.getElementById('reportBtn');
+if (reportBtn) {
+  const dlg = document.getElementById('reportDlg'), form = document.getElementById('reportForm');
+  const handle = form.dataset.handle, err = document.getElementById('rpErr'), send = document.getElementById('rpSend');
+  const state = await fetch(`/api/report?handle=${encodeURIComponent(handle)}`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const markDone = () => { reportBtn.replaceWith(Object.assign(document.createElement('span'), { textContent: 'Reported. Our team is looking at it.', style: 'font-size:13px;color:var(--muted-2)' })); };
+  if (state?.self) reportBtn.parentElement.remove();
+  else if (state?.already) markDone();
+  else if (state?.signedIn) {
+    reportBtn.removeAttribute('href'); reportBtn.setAttribute('role', 'button'); reportBtn.tabIndex = 0;
+    const open = (e) => { e.preventDefault(); err.hidden = true; dlg.showModal(); };
+    reportBtn.addEventListener('click', open);
+    reportBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+  }
+  form.text.addEventListener('input', () => { document.getElementById('rpCount').textContent = `${form.text.value.length}/1000`; });
+  document.getElementById('rpCancel').onclick = () => dlg.close();
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const reason = form.querySelector('input[name="reason"]:checked')?.value;
+    const text = form.text.value.trim();
+    const fail = (t) => { err.textContent = t; err.hidden = false; play('error'); };
+    if (!reason) return fail('Pick what is wrong.');
+    if (text.length < 10) return fail('Tell us a bit more (at least 10 characters).');
+    send.classList.add('busy'); send.textContent = 'Sending…';
+    try {
+      const r = await fetch('/api/report', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ handle, reason, text }) });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 401) { location.href = `/api/auth/login?next=${encodeURIComponent('/u/' + handle)}`; return; }
+      if (!r.ok && r.status !== 409) throw new Error(data.error || 'Something went wrong. Please try again.');
+      dlg.close(); markDone(); toast(data.message || data.error || 'Report sent');
+    } catch (ex) { fail(ex.message); }
+    finally { send.classList.remove('busy'); send.textContent = 'Send report'; }
   });
 }

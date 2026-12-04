@@ -4,6 +4,7 @@
 // Storage: likes/{cardOwner}:{liker} (created with onlyIfNew, so one like per person) and
 // likesby/{liker}:{cardOwner} (so deleting an account can find the likes it gave).
 import { findTarget } from './vouch.mjs';
+import { notifyLike } from './notify.mjs';
 import { fail, json, loadAccount, sameOrigin, sessionUser, store } from './server.mjs';
 
 const PER_DAY = 300; // likes + unlikes per person per day, against scripts
@@ -51,7 +52,15 @@ export default async (req) => {
     await s.delete(`likesby/${me}:${t.id}`);
   } else {
     const res = await s.setJSON(`likes/${t.id}:${me}`, { at }, { onlyIfNew: true });
-    if (res?.modified) await s.setJSON(`likesby/${me}:${t.id}`, { at });
+    if (res?.modified) {
+      await s.setJSON(`likesby/${me}:${t.id}`, { at });
+      // Tell the owner once per person (liking, unliking and liking again doesn't ping them twice).
+      const first = await s.setJSON(`likenotified/${t.id}:${me}`, { at }, { onlyIfNew: true });
+      if (first?.modified) {
+        const liker = await loadAccount(me);
+        await notifyLike(t.id, liker?.content.displayName || liker?.user.globalName || liker?.user.discordUsername);
+      }
+    }
   }
   return json({ count: await countLikes(t.id), liked: body.like !== false });
 };

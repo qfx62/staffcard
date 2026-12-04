@@ -2,8 +2,9 @@
 //   GET  /api/vouch?handle=x                 can the current visitor vouch for @x?
 //   POST /api/vouch {handle, rating, text}   submit a vouch; it waits in the review queue
 // The Discord bot submits through submitVouch() too (see bot-api.mjs), so both follow the same rules.
-import { VOUCH, cleanVouch, handleKey, handleProblem } from '../public/js/shared.mjs';
+import { VOUCH, cleanVouch, handleKey, handleFormatProblem } from '../public/js/shared.mjs';
 import { emit } from './events.mjs';
+import { notify } from './notify.mjs';
 import { cleanAvatarUrl } from './vouch-authors.mjs';
 import { fail, json, loadAccount, ownerOfHandle, randomToken, sameOrigin, sessionUser, store } from './server.mjs';
 
@@ -17,12 +18,12 @@ export async function findTarget({ handle, discordId }) {
   let id = null, h = null;
   if (handle) {
     h = handleKey(handle);
-    if (handleProblem(h)) return null;
+    if (handleFormatProblem(h)) return null;
     id = await ownerOfHandle(h);
   } else if (/^\d{5,25}$/.test(String(discordId || ''))) id = String(discordId);
   if (!id) return null;
   const acc = await loadAccount(id);
-  return acc && acc.user.status === 'published' ? { id, h: acc.user.handle, acc } : null;
+  return acc && acc.user.status === 'published' && !acc.user.suspended ? { id, h: acc.user.handle, acc } : null;
 }
 
 /**
@@ -56,6 +57,7 @@ export async function submitVouch({ target, authorId, authorName, authorUsername
   };
   await s.setJSON(`queue/vouch/${id}`, item);
   await s.setJSON(`vrate/${authorId}`, { day, count: count + 1 });
+  await notify(target.id, { kind: 'vouch_pending', title: `${item.authorName} left you a vouch`, text: 'Our team is reviewing it. It shows on your card once approved.', link: '/edit/#vouches' });
   await emit('vouch_submitted', { key: `queue/vouch/${id}`, targetId: target.id, targetHandle: target.h, authorId, rating: vouch.rating, source });
   return { ok: true, status: 200, message: 'Thanks! Your vouch is waiting for review and appears on the card once approved.' };
 }

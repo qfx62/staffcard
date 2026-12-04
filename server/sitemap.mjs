@@ -2,7 +2,7 @@
 import { esc } from '../public/js/shared.mjs';
 import { SECURITY_HEADERS, siteConfig, store, urlFor } from './server.mjs';
 
-const STATIC = ['/', '/about/', '/verification/', '/privacy/', '/terms/', '/signup/'];
+const STATIC = ['/', '/explore/', '/about/', '/verification/', '/privacy/', '/terms/', '/signup/'];
 
 export default async (req) => {
   const { origin } = siteConfig(req);

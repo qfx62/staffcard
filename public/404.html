@@ -3,21 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Not found · StaffCard</title>
+<title>Page not found · StaffCard</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#05040f">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/app.css?v=22">
 </head>
 <body>
-<nav class="nav"><a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a></nav>
-<main><section class="notfound">
-  <img src="/logo.png" alt="" width="72" height="72">
-  <h1>Page not found</h1>
-  <p>This page doesn't exist.</p>
-  <a class="btn btn-primary" href="/">Back to StaffCard</a>
-</section></main>
+<nav class="nav">
+  <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
+  <div class="nav-right"><a class="btn btn-ghost" href="/explore/">Explore</a></div>
+</nav>
+<main>
+  <section class="nf">
+    <div class="nf-orbit" aria-hidden="true">
+      <span class="nf-ring"></span><span class="nf-ring r2"></span>
+      <span class="nf-moon"></span>
+      <b class="nf-code">4<i class="nf-zero"><img src="/logo.png" alt="" width="64" height="64"></i>4</b>
+    </div>
+    <h1>This page drifted off</h1>
+    <p>The link is wrong, or the page doesn't exist anymore.</p>
+    <form class="nf-find" id="nfFind" autocomplete="off">
+      <label for="nfHandle">Looking for someone's card?</label>
+      <div class="nf-input"><span>/u/</span><input id="nfHandle" name="h" placeholder="handle" maxlength="32" spellcheck="false" autocapitalize="none"><button class="btn btn-primary btn-sm" type="submit">Open card</button></div>
+    </form>
+    <div class="nf-links">
+      <a class="btn btn-ghost btn-sm" href="/">Home</a>
+      <a class="btn btn-ghost btn-sm" href="/explore/">Explore staff and servers</a>
+      <a class="btn btn-ghost btn-sm" href="/signup">Create your card</a>
+    </div>
+  </section>
+</main>
+<script>
+document.getElementById('nfFind').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var h = document.getElementById('nfHandle').value.trim().toLowerCase().replace(/^@/, '').replace(/[^a-z0-9-]/g, '');
+  if (h.length >= 3) location.href = '/u/' + h;
+});
+</script>
 </body>
 </html>

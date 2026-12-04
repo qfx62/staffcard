@@ -8,22 +8,47 @@ www api admin administrator support app apps dashboard mail email smtp help stat
 auth login logout signin signout signup register account accounts settings billing staff team about legal privacy
 terms security directory jobs job hire hiring careers discord bot bots staffcard rycp root system official
 moderator mod mods owner u user users profile profiles edit claim preview test dev staging beta null undefined
+explore servers server featured feature pricing price pro premium plus plans plan upgrade checkout pay payment payments
+shop store invoice invoices refund notifications notification inbox messages message reports report moderation
+verify verified verification apply applications application review reviews queue vouch vouches like likes
+contact news home index search webhook webhooks oauth callback session sessions robots sitemap favicon
+img images js css vendor media upload uploads download downloads error errors tos imprint impressum dmca abuse
+safety trust partners partner press brand everyone here anonymous guest nobody deleted banned suspended
+ticket tickets appeal appeals panel console analytics stats leaderboard top new hot trending random
 `.split(/\s+/).filter(Boolean));
+
+// Words a handle may not contain anywhere (impersonation of StaffCard or Discord staff, links, slurs).
+const BLOCKED_PARTS = ['staffcard', 'official', 'administrator', 'discordstaff', 'discord-staff', 'trustandsafety', 'trust-and-safety',
+  'discordgg', 'netlifyapp', 'youtubecom', 'nigger', 'nigga', 'faggot', 'retard', 'hitler', 'nazi', 'rapist', 'pedophile', 'porn', 'hentai', 'cunt', 'whore'];
+// Handles that start like a link, an admin page or a Discord team account.
+const BLOCKED_START = /^(https?|www-|www\d|admin|mod-|mods-|staff-|support-team|discord-|discordapp|api-)/;
 
 const HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 
 export const handleKey = (h) => String(h || '').trim().toLowerCase();
 
-/** Returns null when the handle is fine, otherwise a human message. */
-export function handleProblem(raw) {
+/** Format only (length, characters). Used to look up existing cards, so older handles keep working. */
+export function handleFormatProblem(raw) {
   const h = handleKey(raw);
   if (h.length < 3) return 'Use at least 3 characters.';
   if (h.length > 32) return 'Use 32 characters or fewer.';
   if (!/^[a-z0-9-]+$/.test(h)) return 'Use only letters, numbers and hyphens.';
   if (h.startsWith('-') || h.endsWith('-')) return "Can't start or end with a hyphen.";
   if (h.includes('--')) return "Can't contain two hyphens in a row.";
-  if (!HANDLE_RE.test(h)) return 'That handle isn\'t valid.';
-  if (RESERVED_HANDLES.has(h)) return 'That handle is reserved.';
+  if (!HANDLE_RE.test(h)) return "That handle isn't valid.";
+  return null;
+}
+
+/** Returns null when the handle can be claimed, otherwise a human message. */
+export function handleProblem(raw) {
+  const format = handleFormatProblem(raw);
+  if (format) return format;
+  const h = handleKey(raw), flat = h.replace(/-/g, '');
+  if (RESERVED_HANDLES.has(h) || RESERVED_HANDLES.has(flat)) return 'That name is reserved for a StaffCard page. Pick another one.';
+  if (BLOCKED_START.test(h)) return "Handles can't start like a link or a staff account. Pick another one.";
+  if (BLOCKED_PARTS.some((w) => flat.includes(w.replace(/-/g, '')))) return "That handle isn't allowed. Pick another one.";
+  if (/^\d+$/.test(h) && h.length > 8) return "Handles can't be only a long number (that looks like a Discord ID).";
+  if (/(com|net|org|gg|app|io)$/.test(flat) && /(discord|netlify|youtube|github|vercel|gmail)/.test(flat)) return 'Use a name, not a link.';
   return null;
 }
 

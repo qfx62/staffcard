@@ -8,7 +8,7 @@ import { clearSessionCookie, cookie, env, randomToken, readCookie, redirect, ses
 const STATE = 'sc_oauth';
 const NEXT = 'sc_next';
 // Where people may be sent back to after signing in (never an outside site).
-const safeNext = (v) => (/^\/(u\/[a-z0-9-]{3,32}|admin\/|edit\/)$/.test(v || '') ? v : null);
+const safeNext = (v) => (/^\/(u\/[a-z0-9-]{3,32}|admin\/|edit\/|explore\/|explore\/apply\/)$/.test(v || '') ? v : null);
 const callbackUrl = (req) => `${siteConfig(req).origin}/api/auth/callback`;
 const back = (reason) => redirect(`/signup?error=${encodeURIComponent(reason)}`);
 
