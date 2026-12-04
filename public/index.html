@@ -200,7 +200,7 @@ html.planet-fallback .planet-canvas{visibility:hidden}
 <noscript><style>.planet-still{opacity:1}</style></noscript>
 <script>
 // If the 3D planet hasn't appeared after a few seconds (blocked, no WebGL, slow device), show the still picture.
-window.planetFallback = () => { if (!document.documentElement.classList.contains('planet-live')) document.documentElement.classList.add('planet-fallback'); };
+window.planetFallback = (force) => { const h = document.documentElement; if (force) h.classList.remove('planet-live'); if (!h.classList.contains('planet-live')) h.classList.add('planet-fallback'); };
 setTimeout(window.planetFallback, 6000);
 </script>
 
@@ -810,6 +810,7 @@ gl_FragColor.rgb += glint * waterMask * dayAmt * oceanGlint * vec3(1.0, 0.97, 0.
     try { addMarkers(mesh); } catch (e) { console.warn('markers skipped', e); }
     entryStart = reduced ? -2 : performance.now() / 1000;
     document.documentElement.classList.remove('planet-fallback'); document.documentElement.classList.add('planet-live'); // late load: swap the still for the real planet
+    liveAt = performance.now() / 1000;
   }, undefined, () => window.planetFallback());
 }, undefined, () => window.planetFallback());
 
@@ -895,6 +896,26 @@ function onResize() {
 addEventListener('resize', onResize);
 onResize();
 
+/* Some graphics drivers run WebGL but can't draw the bloom passes, so the planet comes out pure black.
+   Once the planet has risen (and the page is at the top), read a few pixels where it should be;
+   if they're all black, switch to the still picture. */
+let liveAt = 0, checkDone = false;
+function checkPlanet(now) {
+  if (checkDone || !liveAt || now - liveAt < ENTRY_DUR + 0.8 || curP > 0.04) return false;
+  checkDone = true;
+  try {
+    const gl = renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    let max = 0;
+    for (const fy of [0.06, 0.16, 0.26, 0.36]) for (const fx of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+      gl.readPixels(Math.floor(W * fx), Math.floor(H * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      max = Math.max(max, px[0], px[1], px[2]);
+    }
+    if (max < 24) { console.warn('planet renders black here, showing the still picture'); window.planetFallback(true); return true; }
+  } catch (e) { /* can't tell: keep the live planet */ }
+  return false;
+}
+
 /* loop */
 let curP = 0, curX = STOPS_X[0].v, curY = STOPS_Y[0].v, curS = STOPS_S[0].v, spinPhase = 0;
 let last = performance.now() / 1000;
@@ -931,6 +952,7 @@ function frame() {
   camera.layers.set(LAYERS.TORUS_SCENE); torusComposer.render();
   camera.layers.set(LAYERS.BLOOM_SCENE); bloomComposer.render();
   camera.layers.set(LAYERS.ENTIRE_SCENE); finalComposer.render();
+  if (checkPlanet(now, dt)) return; // planet draws black on this device: stop and show the still picture
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
