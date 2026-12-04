@@ -51,7 +51,7 @@ kbd{font:500 11px var(--mono);padding:1px 5px;border-radius:5px;border:1px solid
 .menu{display:none}
 
 /* ---------- buttons, inputs ---------- */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:9px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);font-weight:600;white-space:nowrap;transition:filter .15s,background .15s,border-color .15s,transform .1s}
+.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:9px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);font-weight:600;white-space:nowrap;transition:filter .15s,background .15s,border-color .15s,transform .1s}
 .btn:hover{filter:brightness(1.1)}
 .btn:active{transform:translateY(1px)}
 .btn:disabled{opacity:.45;cursor:default;filter:none}
