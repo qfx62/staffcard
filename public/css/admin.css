@@ -370,3 +370,23 @@ textarea{resize:vertical;min-height:64px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}
   .glass.is-approved .glass-tick path,.cleared-mark path{stroke-dashoffset:0!important}
   .glass.is-approved{background:linear-gradient(160deg,rgba(40,90,70,.5),rgba(28,20,48,.72) 60%)}}
+
+/* letter avatars (servers, people without a picture) */
+.mono-av{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;font:600 12px var(--head);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);
+  background:linear-gradient(140deg,hsl(var(--h) 60% 58%),hsl(calc(var(--h) + 40) 55% 34%));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.person .mono-av{border-radius:12px;font-size:15px}
+
+/* the review pane and the inbox adapt to their own width, not just the window */
+.ib-detail{container-type:inline-size}
+.ib-list{container-type:inline-size}
+@container (max-width:620px){
+  .people{grid-template-columns:1fr}
+  .people-arrow{display:none}
+  .decide-row{flex-wrap:wrap}
+  .decide-row input{flex-basis:100%}
+  .decide-row .btn{flex:1}
+  .glass{padding:20px 22px}
+}
+@container (max-width:380px){
+  .q-keys{display:none}
+}
