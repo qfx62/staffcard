@@ -100,3 +100,27 @@ test('a like sent from the card subdomain counts', async () => {
   const blocked = await api(like, '/api/like', { method: 'POST', id: '501', origin: 'https://evil.com', body: { handle: 'nova', like: true } });
   assert.equal(blocked.status, 403);
 });
+
+test('admin.staffcard.me: the worker serves the dashboard, staffcard.me/admin/ forwards there', async () => {
+  const { adminRedirect } = await import('../functions/_middleware.js');
+  const r = (u) => route(new Request(u), 'staffcard.me');
+  assert.deepEqual(r('https://admin.staffcard.me/'), { admin: true });
+  assert.deepEqual(r('https://admin.staffcard.me/robots.txt'), { robots: 'none' });
+  assert.deepEqual(r('https://admin.staffcard.me/css/admin.css'), { redirect: 'https://staffcard.me/css/admin.css' });
+
+  const go = (u, headers = {}) => adminRedirect(new Request(u, { headers }), 'staffcard.me');
+  assert.equal(go('https://staffcard.me/admin/').headers.get('location'), 'https://admin.staffcard.me/');
+  assert.equal(go('https://staffcard.me/admin').status, 301);
+  assert.equal(go('https://staffcard.me/admin/', { 'x-staffcard-admin': '1' }), null); // the worker fetching the page
+  assert.equal(go('https://staffcard.me/admin/x'), null);
+  assert.equal(go('https://staffcard.me/api/admin/me'), null);
+  assert.equal(adminRedirect(new Request('https://staffcard.me/admin/'), ''), null);
+});
+
+test('only admin.staffcard.me may call the admin API from another origin', () => {
+  const r = (path, origin) => cardOrigin(new Request(ORIGIN + path, { method: 'POST', headers: { origin } }), 'staffcard.me');
+  assert.equal(r('/api/admin/queue', 'https://admin.staffcard.me'), 'https://admin.staffcard.me');
+  assert.equal(r('/api/admin/queue', 'https://nova.staffcard.me'), null);
+  assert.equal(r('/api/admin/queue', 'https://admin.staffcard.me.evil.com'), null);
+  assert.equal(r('/api/account', 'https://admin.staffcard.me'), null);
+});

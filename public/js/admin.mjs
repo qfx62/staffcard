@@ -1,428 +1,628 @@
-// StaffCard team dashboard. What each person sees depends on their Discord role (see server/perms.mjs).
-import { esc, fmtMonth, toast } from './shared.mjs?v=20';
+// StaffCard admin (admin.staffcard.me, also /admin/). What each person sees depends on their Discord role:
+// the Verification Team gets the role and vouch queues, admins get everything (see server/perms.mjs).
+// The page may run on admin.staffcard.me with <base href="https://staffcard.me/">: every relative link and API call
+// goes to the main site, so fetches send the login cookie with credentials: 'include'. Never use href="#…" here.
+import { esc, fmtMonth } from './shared.mjs?v=20';
 
 const $ = (id) => document.getElementById(id);
-const nav = $('queueNav');
-const list = $('list');
-const status = $('status');
-const refresh = $('refresh');
-const labels = { all: 'All reviews', roles: 'Role verification', vouches: 'Vouches' };
-const PAGES = {
-  reviews: ['Review queue', 'Verify staff roles and review vouches.'],
-  listings: ['Server listings', 'Servers that want to be on Explore.'],
-  reports: ['Reports', 'Cards people reported. Admins only.'],
-  cards: ['Cards & vouches', 'Manage a single card.'],
-  featured: ['Featured', 'Paid spots at the top of Explore.'],
-  history: ['History', 'What the team decided, and when.'],
+const VIEWS = {
+  roles: ['Roles', 'Confirm each staff role with its server before it gets a Verified badge.'],
+  vouches: ['Vouches', 'Approve vouches from real people who actually worked together.'],
+  'all-vouches': ['All vouches', 'Every approved, rejected and removed vouch. Admins only.'],
+  accounts: ['Accounts', 'Everyone who has signed in to StaffCard. Admins only.'],
+  reports: ['Reports', 'Cards people reported.'],
+  listings: ['Explore listings', 'Servers that want to be listed as hiring.'],
+  spotlight: ['Spotlight', 'Paid placement at the top of Explore.'],
+  history: ['History', 'Every decision the team made, newest first.'],
 };
-const REJECT_REASONS = {
-  roles: ["Couldn't confirm this role with the server", 'Dates or member count look wrong', 'Server or invite not found'],
-  vouches: ['Too vague: say what you worked on together', 'Looks fake or self-made', 'No sign you worked together'],
+const REASONS = {
+  roles: ["Couldn't confirm this role with the server", 'Dates or member count look wrong', 'Server not found'],
+  vouches: ['Too vague: say what you worked on together', 'Looks fake or traded', 'No sign you worked together'],
 };
-const drafts = new Map();
-const pending = new Set();
-const selected = new Set();
-let items = [];
-let filter = 'all';
-let page = 'reviews';
-let perms = {};
-let ready = false;
-let loading = false;
-let cursor = -1;
 
-const icon = (name) => `<svg class="ico" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
-const profileLink = (url, handle) => (url && handle ? `<a href="${esc(url)}" target="_blank" rel="noopener">@${esc(handle)}</a>` : '');
-const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
+const state = {
+  perms: {}, view: null, queue: { roles: [], vouches: [] }, sel: null, checked: new Set(), notes: new Map(), busy: false,
+  all: null, vTab: 'approved', open: null, accounts: null, aFilter: 'all', account: null,
+  reports: null, rFilter: 'open', listings: null, lFilter: 'pending', spotlight: null, counts: {},
+};
 
-function age(timestamp) {
-  const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60_000));
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
-  const days = Math.floor(minutes / 1440);
-  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
-}
-
+/* ---------------- helpers ---------------- */
 async function api(path, body) {
-  const r = await fetch(`/api/admin/${path}`, body ? { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
-    : { credentials: 'same-origin', cache: 'no-store' });
+  const r = await fetch(`/api/admin/${path}`, body
+    ? { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+    : { credentials: 'include', cache: 'no-store' });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(data.error || 'Something went wrong.'); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(data.error || 'Something went wrong. Try again.'); e.status = r.status; throw e; }
   return data;
 }
+function toast(msg, bad = false) {
+  const t = document.createElement('div');
+  t.className = `toast${bad ? ' bad' : ''}`; t.textContent = msg;
+  $('toasts').append(t); setTimeout(() => t.remove(), 3600);
+}
+const fail = (e) => toast(e.message, true);
 
-/* =================== reviews =================== */
-function entry(item) {
-  const role = item.category === 'roles';
-  const title = role ? `${esc(item.role)} at ${esc(item.server)}` : `${esc(item.authorName)} → ${esc(item.targetName)}`;
-  const target = profileLink(item.url, role ? item.handle : item.targetHandle);
-  const author = item.authorHandle ? profileLink(`/u/${encodeURIComponent(item.authorHandle)}`, item.authorHandle) : (item.authorUsername ? `@${esc(item.authorUsername)} (no card)` : 'Author has no public card');
-  const byline = role ? [esc(item.displayName), target].filter(Boolean).join(' · ') : [author, target && `For ${target}`, item.source === 'discord' ? 'via Discord' : ''].filter(Boolean).join(' · ');
-  const dates = [fmtMonth(item.start), item.end ? fmtMonth(item.end) : 'Present'].filter(Boolean).join(' – ');
-  const members = Number(item.members);
-  const ctx = item.context;
-  const flags = ctx?.flags?.length ? `<ul class="adm-flags">${ctx.flags.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '';
-  const facts = ctx ? `<p class="adm-facts">Discord account: ${ctx.discordAgeDays != null ? `${ctx.discordAgeDays} days old` : 'unknown'} · StaffCard: ${ctx.staffcardAgeDays != null ? `${ctx.staffcardAgeDays} days` : 'never signed in'}</p>` : '';
-  const detail = role
-    ? `<p>${esc(dates)}${members > 0 ? ` · ${members.toLocaleString()} members` : ''}</p>${item.summary ? `<p>${esc(item.summary)}</p>` : ''}`
-    : `<p class="review-rating">${'★'.repeat(+item.rating || 0)}${'☆'.repeat(5 - (+item.rating || 0))} ${esc(item.rating)}/5</p><blockquote>${esc(item.text)}</blockquote>${facts}${flags}`;
-  const disabled = pending.has(item.key) ? ' disabled' : '';
-  const reasons = REJECT_REASONS[item.category].map((r) => `<button type="button" class="adm-chip" data-reason="${esc(r)}"${disabled}>${esc(r)}</button>`).join('');
-
-  return `<article class="review-entry${selected.has(item.key) ? ' picked' : ''}${ctx?.flags?.length ? ' flagged' : ''}" data-key="${esc(item.key)}">
-    <div class="review-entry-head">
-      <label class="adm-pick"><input type="checkbox" data-pick${selected.has(item.key) ? ' checked' : ''}${disabled}><span class="sr">Select</span></label>
-      <span class="review-entry-icon${role ? '' : ' vouch'}">${icon(role ? 'role' : 'vouch')}</span>
-      <div class="review-entry-heading"><h3>${title}</h3>${byline ? `<p>${byline}</p>` : ''}</div>
-      ${item.timestamp ? `<time datetime="${new Date(item.timestamp).toISOString()}">${age(item.timestamp)}</time>` : ''}
-    </div>
-    <div class="review-entry-body">
-      ${detail}
-      <div class="adm-reasons">${reasons}</div>
-      <div class="review-decision">
-        <label><span class="sr">Decision note</span><input maxlength="300" placeholder="Note (shown to the person, optional)" value="${esc(drafts.get(item.key))}"${disabled}></label>
-        <button type="button" class="review-button reject" data-decision="reject"${disabled}>Reject</button>
-        <button type="button" class="review-button approve" data-decision="approve"${disabled}>${role ? 'Verify role' : 'Approve vouch'}</button>
-      </div>
-    </div>
-  </article>`;
+/** A small confirm dialog. With `input`, resolves to the typed text (or null when cancelled). */
+function ask({ title, text = '', ok = 'Confirm', danger = false, input = null }) {
+  const d = $('ask');
+  $('askTitle').textContent = title; $('askText').textContent = text;
+  $('askOk').textContent = ok; $('askOk').className = `btn${danger ? ' danger' : ''}`;
+  $('askField').hidden = !input;
+  $('askInput').value = input?.value || ''; $('askInput').placeholder = input?.placeholder || ''; $('askLabel').textContent = input?.label || '';
+  d.showModal();
+  if (input) setTimeout(() => $('askInput').focus(), 0);
+  return new Promise((resolve) => {
+    const done = (v) => { d.close(); $('askCancel').onclick = null; d.onsubmit = null; d.oncancel = null; resolve(v); };
+    $('askCancel').onclick = () => done(null);
+    d.oncancel = () => done(null);
+    d.onsubmit = (e) => {
+      e.preventDefault();
+      if (input?.required && !$('askInput').value.trim()) { $('askInput').focus(); return; }
+      done(input ? $('askInput').value.trim() : true);
+    };
+  });
 }
 
-function shownItems() {
-  const terms = $('search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const flag = $('flagFilter').value;
-  const shown = items.filter((item) => (filter === 'all' || item.category === filter) && terms.every((t) => item.searchText.includes(t))
-    && (!flag || (flag === 'flagged') === !!item.context?.flags?.length));
-  if ($('sort').value === 'newest') shown.sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
-  return shown;
-}
+const ago = (iso) => {
+  const t = Date.parse(iso); if (!t) return '';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (m < 1) return 'now'; if (m < 60) return `${m}m`; if (m < 1440) return `${Math.floor(m / 60)}h`;
+  const d = Math.floor(m / 1440); return d < 60 ? `${d}d` : `${Math.floor(d / 30)}mo`;
+};
+const date = (iso) => (Date.parse(iso) ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
+const stars = (n) => { const k = Math.max(0, Math.min(5, Math.round(+n || 0))); return `<span class="stars" aria-label="${k} of 5 stars">${'★'.repeat(k)}<i>${'★'.repeat(5 - k)}</i></span>`; };
+const hue = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const initials = (s) => String(s || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+const mono = (s) => `<span class="mono-av" style="--h:${hue(s)}">${esc(initials(s))}</span>`;
+const avatar = (url, name, cls = 'av') => (url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='/img/default-avatar.png'">` : mono(name));
+const cardLink = (handle, label) => (handle ? `<a href="/u/${encodeURIComponent(handle)}" target="_blank" rel="noopener">${esc(label || '@' + handle)}</a>` : esc(label || 'no card'));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const months = (start, end) => {
+  const s = /^(\d{4})-(\d{2})/.exec(start || ''); if (!s) return '';
+  const e = /^(\d{4})-(\d{2})/.exec(end || '') || [0, new Date().getFullYear(), new Date().getMonth() + 1];
+  const n = (+e[1] - +s[1]) * 12 + (+e[2] - +s[2]) + 1;
+  return n < 12 ? plural(n, 'month', 'months') : `${(Math.round(n / 6) / 2).toString()} yrs`;
+};
+const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 
-function renderCounts(extra = {}) {
-  const roleCount = items.filter((item) => item.category === 'roles').length;
-  const totals = { all: items.length, roles: roleCount, vouches: items.length - roleCount, ...counts, ...extra };
-  for (const el of document.querySelectorAll('[data-count]')) {
-    const v = totals[el.dataset.count];
-    el.textContent = v ?? '';
-    if (el.tagName === 'SPAN') el.hidden = !v;
+/* ---------------- navigation ---------------- */
+function setCount(name, n) {
+  state.counts[name] = n;
+  const b = document.querySelector(`[data-count="${name}"]`);
+  if (b) { b.textContent = n ? String(n) : ''; b.classList.toggle('hot', n > 0 && (name === 'roles' || name === 'vouches')); }
+}
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.startsWith('queue/')) { // links from the Discord bot: #queue/role/... or #queue/vouch/...
+    state.sel = h;
+    return show(h.startsWith('queue/role/') ? 'roles' : 'vouches');
   }
-  return totals;
+  if (h.startsWith('account/')) { show('accounts', true); return openAccount(h.slice(8)); }
+  closeDrawer(true);
+  show(VIEWS[h] && allowed(h) ? h : defaultView());
 }
-const counts = {};
+const allowed = (v) => (v === 'roles' || v === 'vouches' ? state.perms.verify : state.perms.admin);
+const defaultView = () => (state.perms.verify ? 'roles' : 'accounts');
+function go(view) { if (location.hash.slice(1) === view) route(); else location.hash = view; }
 
-function render() {
-  const totals = renderCounts();
-  for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.page === page && (page !== 'reviews' || b.dataset.filter === filter)));
-  $('queueTitle').textContent = labels[filter];
-  const oldest = items.find((item) => item.timestamp);
-  $('oldest').innerHTML = oldest ? `<p><strong>${age(oldest.timestamp)}</strong>${oldest.category === 'roles' ? 'Role verification' : 'Vouch review'}</p>` : `<p>${items.length ? 'Submission date unavailable.' : 'Nothing waiting for review.'}</p>`;
-  const shown = shownItems();
-  for (const k of [...selected]) if (!shown.some((i) => i.key === k)) selected.delete(k);
-  $('resultCount').textContent = `${shown.length} of ${totals[filter]} pending`;
-  list.innerHTML = shown.length ? shown.map(entry).join('') : `<div class="review-empty">${icon('check')}<strong>${totals[filter] ? 'No matching reviews' : 'All caught up'}</strong>${totals[filter] ? 'Try a different search or filter.' : 'Nothing is waiting in this queue.'}</div>`;
-  $('bulkBar').hidden = !shown.length;
-  $('selectAll').checked = shown.length > 0 && selected.size === shown.length;
-  $('selCount').textContent = selected.size ? `${selected.size} selected` : 'Select all';
-  $('bulkApprove').disabled = $('bulkReject').disabled = !selected.size || pending.size > 0;
-  refresh.disabled = loading || pending.size > 0;
-  if (cursor >= 0) list.querySelectorAll('.review-entry')[cursor]?.classList.add('cursor');
-}
-
-function showState(title, description, action = '') {
-  status.hidden = false;
-  status.innerHTML = `<strong>${title}</strong>${description}${action}`;
+function show(view, keepDrawer = false) {
+  if (!allowed(view)) view = defaultView();
+  state.view = view;
+  if (!keepDrawer) closeDrawer(true);
+  const queue = view === 'roles' || view === 'vouches';
+  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== (queue ? 'view-queue' : `view-${view}`);
+  for (const b of document.querySelectorAll('#nav [data-view]')) {
+    if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  $('title').textContent = VIEWS[view][0]; $('subtitle').textContent = VIEWS[view][1];
+  document.title = `${VIEWS[view][0]} · StaffCard admin`;
+  $('side').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false');
+  if (queue) { state.checked.clear(); renderQueue(); }
+  else LOADERS[view]?.().catch(fail);
 }
 
+/* ---------------- review queues ---------------- */
+const items = () => (state.view === 'roles' ? state.queue.roles : state.queue.vouches);
 async function loadQueue() {
-  if (loading || pending.size) return;
-  loading = true; refresh.disabled = true;
-  try {
-    const data = await api('queue');
-    items = ['roles', 'vouches'].flatMap((category) => data[category].map((item) => ({
-      ...item, category,
-      timestamp: Date.parse(category === 'roles' ? item.submittedAt : item.createdAt) || null,
-      searchText: [item.role, item.server, item.displayName, item.handle, item.summary, item.authorName, item.authorHandle, item.authorUsername, item.targetName, item.targetHandle, item.text]
-        .filter(Boolean).join(' ').toLowerCase(),
-    }))).sort((a, b) => (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity));
-  } catch (e) { if (ready) toast(e.message); else throw e; }
-  finally { loading = false; refresh.disabled = pending.size > 0; }
-  if (page === 'reviews') { render(); jumpToLinked(); } else renderCounts();
+  if (!state.perms.verify) return;
+  const d = await api('queue');
+  const old = (a, b) => ((a.submittedAt || a.createdAt || '') < (b.submittedAt || b.createdAt || '') ? -1 : 1);
+  state.queue = { roles: d.roles.sort(old), vouches: d.vouches.sort(old) };
+  setCount('roles', d.roles.length); setCount('vouches', d.vouches.length);
+  if (state.view === 'roles' || state.view === 'vouches') renderQueue();
 }
 
-// Links from Discord's review queue open /admin/#<queue key>: show that item and highlight it.
-let jumped = false;
-function jumpToLinked() {
-  if (jumped || !location.hash.startsWith('#queue/')) return;
-  jumped = true;
-  const key = decodeURIComponent(location.hash.slice(1));
-  const find = () => [...list.querySelectorAll('[data-key]')].find((el) => el.dataset.key === key);
-  let row = find();
-  if (!row && filter !== 'all') { filter = 'all'; render(); row = find(); }
-  if (!row) { toast('That item was already reviewed.'); return; }
-  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  row.classList.add('linked');
-  setTimeout(() => row.classList.remove('linked'), 4000);
+function queueRow(it) {
+  const role = it.kind === 'role';
+  const lead = role ? mono(it.server) : avatar(it.authorAvatar, it.authorName);
+  const title = role ? `${esc(it.role)} · ${esc(it.server)}` : `${esc(it.authorName)} → ${esc(it.targetName || '@' + it.targetHandle)}`;
+  const sub = role ? `${esc(it.displayName || '')}${it.handle ? ` · @${esc(it.handle)}` : ''}` : `${stars(it.rating)} ${esc((it.text || '').slice(0, 80))}`;
+  const warn = !role && it.context?.flags?.length;
+  return `<li class="q-item" role="option" data-key="${esc(it.key)}" aria-selected="${state.sel === it.key}">
+    <input type="checkbox" aria-label="Select" data-check ${state.checked.has(it.key) ? 'checked' : ''}>
+    ${lead}
+    <div class="q-main"><b>${title}</b><span>${sub}</span></div>
+    <div class="q-side"><time>${ago(it.submittedAt || it.createdAt)}</time>${warn ? '<i class="dot" title="Has warning signs"></i>' : ''}</div>
+  </li>`;
 }
 
-async function decideOne(row, decision) {
-  const key = row.dataset.key;
-  if (pending.has(key)) return;
-  const note = row.querySelector('.review-decision input').value;
-  pending.add(key);
-  row.querySelectorAll('button,input').forEach((el) => { el.disabled = true; });
-  row.classList.add(decision === 'approve' ? 'leaving-ok' : 'leaving-no');
-  try {
-    await api('review', { key, decision, note });
-    toast(decision === 'approve' ? 'Approved. They got a notification.' : 'Rejected. They got a notification.');
-    await new Promise((r) => setTimeout(r, 260));
-    items = items.filter((item) => item.key !== key); drafts.delete(key); selected.delete(key);
-  } catch (e) {
-    if (e.status === 409) { items = items.filter((item) => item.key !== key); toast(e.message); }
-    else { toast(e.message); row.classList.remove('leaving-ok', 'leaving-no'); }
-  } finally { pending.delete(key); render(); }
+function renderQueue() {
+  const list = items();
+  if (!list.some((i) => i.key === state.sel)) state.sel = list[0]?.key || null;
+  $('qList').innerHTML = list.map(queueRow).join('') || '';
+  $('checkAll').checked = list.length > 0 && list.every((i) => state.checked.has(i.key));
+  $('checkAll').disabled = !list.length;
+  renderBulk();
+  renderDetail();
 }
 
-async function decideBulk(decision) {
-  const keys = [...selected];
-  if (!keys.length) return;
-  if (!confirm(`${decision === 'approve' ? 'Approve' : 'Reject'} ${keys.length} item${keys.length > 1 ? 's' : ''}?`)) return;
-  keys.forEach((k) => pending.add(k)); render();
-  try {
-    const r = await api('review-bulk', { keys, decision, note: $('bulkNote').value });
-    const done = new Set(r.results.filter((x) => x.ok || /handled/i.test(x.error || '')).map((x) => x.key));
-    items = items.filter((i) => !done.has(i.key));
-    toast(`${r.done} ${decision === 'approve' ? 'approved' : 'rejected'}${r.done < keys.length ? `, ${keys.length - r.done} skipped` : ''}.`);
-    selected.clear(); $('bulkNote').value = '';
-  } catch (e) { toast(e.message); }
-  finally { keys.forEach((k) => pending.delete(k)); render(); }
+function renderBulk() {
+  const n = [...state.checked].filter((k) => items().some((i) => i.key === k)).length;
+  $('bulk').hidden = n === 0;
+  $('bulkCount').textContent = `${n} selected`;
 }
 
-list.addEventListener('input', (e) => { if (e.target.matches('.review-decision input')) drafts.set(e.target.closest('[data-key]').dataset.key, e.target.value); });
-list.addEventListener('change', (e) => {
-  if (!e.target.matches('[data-pick]')) return;
-  const key = e.target.closest('[data-key]').dataset.key;
-  if (e.target.checked) selected.add(key); else selected.delete(key);
-  render();
-});
-list.addEventListener('click', (e) => {
-  const chip = e.target.closest('[data-reason]');
-  if (chip) {
-    const row = chip.closest('[data-key]'), input = row.querySelector('.review-decision input');
-    input.value = chip.dataset.reason; drafts.set(row.dataset.key, input.value);
+function detailRole(it) {
+  return `<header class="d-head">${mono(it.server)}<div>
+      <h2>${esc(it.role)} at ${esc(it.server)}</h2>
+      <p>${esc(it.displayName || '')}${it.handle ? ` · ${cardLink(it.handle)}` : ' · no published card yet'}</p></div></header>
+    <div class="d-body">
+      <dl class="facts">
+        <div><dt>Server</dt><dd>${esc(it.server)}</dd></div>
+        <div><dt>Role</dt><dd>${esc(it.role)}</dd></div>
+        <div><dt>Members</dt><dd>${it.members ? Number(it.members).toLocaleString() : '–'}</dd></div>
+        <div><dt>From</dt><dd>${esc(fmtMonth(it.start) || '–')}</dd></div>
+        <div><dt>Until</dt><dd>${it.end ? esc(fmtMonth(it.end)) : 'Present'}</dd></div>
+        <div><dt>Length</dt><dd>${esc(months(it.start, it.end) || '–')}</dd></div>
+      </dl>
+      ${it.summary ? `<div class="quote">${esc(it.summary)}</div>` : ''}
+      <p class="meta">Submitted ${date(it.submittedAt)}. Check it with the server's owner or admins, its public staff list, or proof the member sends.</p>
+    </div>`;
+}
+
+function detailVouch(it) {
+  const c = it.context || {};
+  const flags = (c.flags || []).map((f) => `<div class="flag"><svg><use href="#i-warn"/></svg>${esc(f)}</div>`).join('');
+  return `<header class="d-head">${avatar(it.authorAvatar, it.authorName)}<div>
+      <h2>${esc(it.authorName)} vouched for ${esc(it.targetName || '@' + it.targetHandle)}</h2>
+      <p>${it.authorHandle ? cardLink(it.authorHandle) : (it.authorUsername ? `@${esc(it.authorUsername)} (no card)` : 'no card')} → ${cardLink(it.targetHandle)}</p></div></header>
+    <div class="d-body">
+      <dl class="facts">
+        <div><dt>Rating</dt><dd>${stars(it.rating)}</dd></div>
+        <div><dt>Written</dt><dd>${date(it.createdAt)}</dd></div>
+        <div><dt>Discord account</dt><dd>${c.discordAgeDays != null ? plural(c.discordAgeDays, 'day', 'days') + ' old' : '–'}</dd></div>
+        <div><dt>On StaffCard</dt><dd>${c.staffcardAgeDays != null ? plural(c.staffcardAgeDays, 'day', 'days') : 'Never signed in'}</dd></div>
+        <div><dt>Sent from</dt><dd>${it.source === 'discord' ? 'Discord bot' : 'Website'}</dd></div>
+        <div><dt>Waiting from them</dt><dd>${c.pendingFromAuthor || 1}</dd></div>
+      </dl>
+      <div class="quote">${esc(it.text)}</div>
+      <div class="flags">${flags || '<p class="clean"><svg><use href="#i-check"/></svg>No warning signs</p>'}</div>
+    </div>`;
+}
+
+function renderDetail() {
+  const it = items().find((i) => i.key === state.sel);
+  const el = $('qDetail');
+  if (!it) {
+    el.innerHTML = `<div class="empty"><svg><use href="#i-check"/></svg><b>All caught up</b>No ${state.view === 'roles' ? 'roles' : 'vouches'} waiting for review.</div>`;
     return;
   }
-  const button = e.target.closest('button[data-decision]');
-  if (button && !loading) decideOne(button.closest('[data-key]'), button.dataset.decision);
-});
-$('selectAll').addEventListener('change', (e) => { selected.clear(); if (e.target.checked) shownItems().forEach((i) => selected.add(i.key)); render(); });
-$('bulkApprove').onclick = () => decideBulk('approve');
-$('bulkReject').onclick = () => decideBulk('reject');
-for (const id of ['search', 'sort', 'flagFilter']) $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { cursor = -1; render(); });
+  const kind = it.kind === 'role' ? 'roles' : 'vouches';
+  const note = state.notes.get(it.key) || '';
+  el.innerHTML = (it.kind === 'role' ? detailRole(it) : detailVouch(it)) + `
+    <div class="decide">
+      <div class="reasons">${REASONS[kind].map((r) => `<button type="button" data-reason="${esc(r)}" aria-pressed="${note === r}">${esc(r)}</button>`).join('')}</div>
+      <div class="decide-row">
+        <input id="note" maxlength="300" placeholder="Note to the member (optional, shown when rejected)" value="${esc(note)}">
+        <button type="button" class="btn danger" data-decide="reject"><svg><use href="#i-x"/></svg>Reject</button>
+        <button type="button" class="btn ok" data-decide="approve"><svg><use href="#i-check"/></svg>Approve</button>
+      </div>
+    </div>`;
+}
 
-// Keyboard: J/K move, A approve, R reject, X select (not while typing).
+async function decide(decision) {
+  const it = items().find((i) => i.key === state.sel);
+  if (!it || state.busy) return;
+  state.busy = true;
+  const note = $('note')?.value.trim() || '';
+  for (const b of document.querySelectorAll('[data-decide]')) b.disabled = true;
+  try {
+    await api('review', { key: it.key, decision, note });
+    removeKeys([it.key]);
+    toast(decision === 'approve' ? 'Approved. They got a notification.' : 'Rejected. They got a notification.');
+  } catch (e) {
+    if (e.status === 409) removeKeys([it.key]);
+    fail(e);
+  } finally { state.busy = false; renderQueue(); }
+}
+
+function removeKeys(keys) {
+  const list = items();
+  const idx = list.findIndex((i) => i.key === state.sel);
+  const gone = new Set(keys);
+  const next = list.slice(idx + 1).find((i) => !gone.has(i.key)) || list.slice(0, idx).reverse().find((i) => !gone.has(i.key));
+  state.queue.roles = state.queue.roles.filter((i) => !gone.has(i.key));
+  state.queue.vouches = state.queue.vouches.filter((i) => !gone.has(i.key));
+  for (const k of keys) { state.checked.delete(k); state.notes.delete(k); }
+  state.sel = next?.key || null;
+  setCount('roles', state.queue.roles.length); setCount('vouches', state.queue.vouches.length);
+}
+
+function move(step) {
+  const list = items(); if (!list.length) return;
+  const i = Math.max(0, Math.min(list.length - 1, list.findIndex((x) => x.key === state.sel) + step));
+  state.sel = list[i].key; renderQueue();
+  document.querySelector(`.q-item[data-key="${CSS.escape(state.sel)}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+
+$('qList').addEventListener('click', (e) => {
+  const li = e.target.closest('.q-item'); if (!li) return;
+  if (e.target.matches('[data-check]')) {
+    if (e.target.checked) state.checked.add(li.dataset.key); else state.checked.delete(li.dataset.key);
+    renderBulk(); $('checkAll').checked = items().every((i) => state.checked.has(i.key));
+    return;
+  }
+  state.sel = li.dataset.key; renderQueue();
+});
+$('checkAll').addEventListener('change', (e) => {
+  for (const i of items()) if (e.target.checked) state.checked.add(i.key); else state.checked.delete(i.key);
+  renderQueue();
+});
+$('qDetail').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-reason]');
+  if (r) { const n = $('note'); n.value = n.value === r.dataset.reason ? '' : r.dataset.reason; state.notes.set(state.sel, n.value); renderDetail(); return; }
+  const d = e.target.closest('[data-decide]');
+  if (d) decide(d.dataset.decide);
+});
+$('qDetail').addEventListener('input', (e) => { if (e.target.id === 'note') state.notes.set(state.sel, e.target.value); });
+$('bulk').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-bulk]'); if (!b) return;
+  const keys = [...state.checked].filter((k) => items().some((i) => i.key === k));
+  const decision = b.dataset.bulk;
+  if (!await ask({ title: `${decision === 'approve' ? 'Approve' : 'Reject'} ${plural(keys.length, 'item', 'items')}?`, text: 'Everyone gets a notification.', ok: decision === 'approve' ? 'Approve all' : 'Reject all', danger: decision === 'reject' })) return;
+  try {
+    const r = await api('review-bulk', { keys, decision, note: $('bulkNote').value.trim() });
+    removeKeys(r.results.filter((x) => x.ok || x.error === 'Already handled.').map((x) => x.key));
+    $('bulkNote').value = '';
+    toast(`${r.done} done.`);
+  } catch (ex) { fail(ex); }
+  renderQueue();
+});
 document.addEventListener('keydown', (e) => {
-  if (page !== 'reviews' || e.target.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return;
-  const rows = [...list.querySelectorAll('.review-entry')];
-  if (!rows.length) return;
+  if (e.key === 'Escape' && !$('drawer').hidden) { location.hash = 'accounts'; return; }
+  if ((state.view !== 'roles' && state.view !== 'vouches') || typing() || e.metaKey || e.ctrlKey || e.altKey || $('ask').open) return;
   const k = e.key.toLowerCase();
-  if (k === 'j' || k === 'k') {
-    cursor = Math.max(0, Math.min(rows.length - 1, cursor + (k === 'j' ? 1 : -1)));
-    rows.forEach((r, i) => r.classList.toggle('cursor', i === cursor));
-    rows[cursor].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  } else if (cursor >= 0 && rows[cursor] && (k === 'a' || k === 'r')) decideOne(rows[cursor], k === 'a' ? 'approve' : 'reject');
-  else if (cursor >= 0 && rows[cursor] && k === 'x') rows[cursor].querySelector('[data-pick]').click();
+  if (k === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+  else if (k === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+  else if (k === 'a') decide('approve');
+  else if (k === 'r') decide('reject');
+  else if (k === 'x' && state.sel) { if (state.checked.has(state.sel)) state.checked.delete(state.sel); else state.checked.add(state.sel); renderQueue(); }
 });
 
-/* =================== listings =================== */
-let listings = [];
-async function loadListings() {
-  listings = (await api('listings')).listings;
-  counts.listings = listings.filter((l) => l.status === 'pending').length;
-  renderCounts(); if (page === 'listings') renderListings();
+/* ---------------- all vouches ---------------- */
+async function loadAllVouches() {
+  state.all = await api('all-vouches');
+  $('vCountA').textContent = state.all.approved.length; $('vCountR').textContent = state.all.rejected.length;
+  renderAllVouches();
 }
-function renderListings() {
-  const st = $('listingStatus').value;
-  const shown = listings.filter((l) => st === 'all' || l.status === st);
-  $('listingList').innerHTML = shown.length ? shown.map((l) => `<article class="review-entry" data-id="${esc(l.id)}">
-    <div class="review-entry-head"><img class="adm-icon" src="${esc(l.icon || '/logo.png')}" alt="" width="34" height="34">
-      <div class="review-entry-heading"><h3>${esc(l.guildName)} <span class="pill ${esc(l.status)}">${l.expired ? 'expired' : esc(l.status)}</span>${l.featured ? ' <span class="pill" style="color:#ffd27a">★ featured</span>' : ''}</h3>
-      <p>${l.members ? `${l.members.toLocaleString()} members · ` : ''}${esc(l.language)} · by ${l.owner?.handle ? profileLink(`/u/${l.owner.handle}`, l.owner.handle) : `@${esc(l.owner?.username || l.ownerId)}`} · <a href="${esc(l.invite)}" target="_blank" rel="noopener nofollow">invite</a></p></div>
-      <time>${day(l.updatedAt)}</time></div>
-    <div class="review-entry-body"><p><b>${esc(l.title)}</b></p><blockquote>${esc(l.description)}</blockquote>
-      ${l.requirements ? `<p><b>Requirements:</b> ${esc(l.requirements)}</p>` : ''}<div class="ex-tags" style="margin-top:8px">${l.roles.map((r) => `<span>${esc(r)}</span>`).join('')}</div>
-      ${l.status === 'live' ? `<p class="adm-facts">Live until ${day(l.expiresAt)}${l.featuredUntil ? ` · featured until ${day(l.featuredUntil)}` : ''}</p>` : ''}${l.note ? `<p class="adm-facts">Note: ${esc(l.note)}</p>` : ''}
-      <div class="review-decision"><label><span class="sr">Note</span><input maxlength="300" placeholder="Note to the owner (optional)"></label>
-        ${l.status !== 'live' ? '<button type="button" class="review-button reject" data-act="reject">Reject</button><button type="button" class="review-button approve" data-act="approve">Approve</button>' : ''}
-        ${l.status === 'live' ? `<button type="button" class="review-button" data-act="${l.featured ? 'unfeature' : 'feature'}">${l.featured ? 'Stop featuring' : '★ Feature 30 days'}</button>` : ''}
-        <button type="button" class="review-button reject" data-act="remove">Remove</button></div></div>
-  </article>`).join('') : `<div class="review-empty">${icon('check')}<strong>Nothing here</strong>No listings with this status.</div>`;
+function renderAllVouches() {
+  if (!state.all) return;
+  const q = $('vSearch').value.trim().toLowerCase();
+  const rows = state.all[state.vTab].filter((v) => !q || [v.author, v.authorHandle, v.authorUsername, v.targetHandle, v.targetName, v.text, v.title].some((x) => String(x || '').toLowerCase().includes(q)));
+  for (const b of $('vTabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === state.vTab));
+  const statusBadge = (v) => (v.status === 'approved' ? '<span class="badge ok">Approved</span>' : v.status === 'removed' ? '<span class="badge bad">Removed</span>' : '<span class="badge warn">Rejected</span>');
+  const head = '<thead><tr><th>From → to</th><th>Rating</th><th>Vouch</th><th>Date</th><th>Status</th></tr></thead>';
+  const body = rows.slice(0, 500).map((v) => {
+    const key = `${v.status}:${v.id}`;
+    const from = v.legacy ? esc(v.title || 'Older rejection') : `${esc(v.author || 'Someone')} → ${esc(v.targetName || (v.targetHandle ? '@' + v.targetHandle : 'deleted card'))}`;
+    const main = `<tr class="row${state.open === key ? ' open' : ''}" data-open="${esc(key)}">
+      <td><div class="who"><div><b>${from}</b><span>${v.authorHandle ? '@' + esc(v.authorHandle) : esc(v.authorUsername ? '@' + v.authorUsername : '')}${v.targetHandle ? ` → @${esc(v.targetHandle)}` : ''}</span></div></div></td>
+      <td>${v.rating ? stars(v.rating) : '–'}</td>
+      <td><div class="clip">${esc(v.text || (v.legacy ? 'Text not kept for older rejections' : ''))}</div></td>
+      <td class="num">${date(v.at || v.date)}</td>
+      <td>${statusBadge(v)}</td></tr>`;
+    if (state.open !== key) return main;
+    const actions = v.status === 'approved'
+      ? `<input data-vnote maxlength="300" placeholder="Reason (sent to both people)"><button type="button" class="btn danger sm" data-vact="remove">Remove from card</button>`
+      : v.legacy ? '<span class="meta">Only a log line was kept for this older rejection, so it can’t be restored.</span>'
+        : `<button type="button" class="btn ok sm" data-vact="restore">Approve after all</button><button type="button" class="btn quiet-danger sm" data-vact="delete">Delete record</button>`;
+    return `${main}<tr class="expand" data-for="${esc(key)}"><td colspan="5">
+      ${v.text ? `<div class="quote">${esc(v.text)}</div>` : ''}
+      <p class="meta">${v.note ? `Note: “${esc(v.note)}” · ` : ''}${v.targetHandle ? cardLink(v.targetHandle, 'Open their card') + ' · ' : ''}${v.targetId ? `<button type="button" class="btn ghost sm" data-account="${esc(v.targetId)}">Open account</button>` : ''}</p>
+      <div class="expand-actions" data-vid="${esc(v.id)}" data-target="${esc(v.targetId || '')}">${actions}</div></td></tr>`;
+  }).join('');
+  $('vTable').innerHTML = rows.length ? head + `<tbody>${body}</tbody>` : `<tbody><tr><td class="table-empty">${q ? 'No vouches match your search.' : 'Nothing here yet.'}</td></tr></tbody>`;
 }
-$('listingStatus').addEventListener('change', renderListings);
-$('listingList').addEventListener('click', async (e) => {
-  const b = e.target.closest('button[data-act]'); if (!b) return;
-  const row = b.closest('[data-id]');
-  if (b.dataset.act === 'remove' && !confirm('Remove this listing?')) return;
-  b.disabled = true;
-  try { await api('listing', { id: row.dataset.id, action: b.dataset.act, note: row.querySelector('input').value, days: 30 }); toast('Saved. The owner got a notification.'); await loadListings(); }
-  catch (ex) { toast(ex.message); b.disabled = false; }
+$('vTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; state.vTab = b.dataset.tab; state.open = null; renderAllVouches(); });
+$('vSearch').addEventListener('input', renderAllVouches);
+$('vTable').addEventListener('click', async (e) => {
+  const acc = e.target.closest('[data-account]'); if (acc) { location.hash = `account/${acc.dataset.account}`; return; }
+  const act = e.target.closest('[data-vact]');
+  if (act) {
+    const box = act.closest('[data-vid]');
+    const a = act.dataset.vact;
+    const note = box.querySelector('[data-vnote]')?.value.trim() || '';
+    const sure = a === 'remove' ? await ask({ title: 'Remove this vouch?', text: 'It disappears from their card and moves to Rejected & removed. Both people get a notification.', ok: 'Remove', danger: true })
+      : a === 'delete' ? await ask({ title: 'Delete this record?', text: 'It is gone for good, and the author can vouch for this card again.', ok: 'Delete', danger: true })
+        : await ask({ title: 'Approve this vouch after all?', text: 'It goes back on their card and both people get a notification.', ok: 'Approve' });
+    if (!sure) return;
+    act.disabled = true;
+    try { await api('vouch-action', { action: a, vouchId: box.dataset.vid, targetId: box.dataset.target, note }); toast('Done.'); state.open = null; await loadAllVouches(); }
+    catch (ex) { fail(ex); act.disabled = false; }
+    return;
+  }
+  const row = e.target.closest('tr.row'); if (!row || e.target.closest('a')) return;
+  state.open = state.open === row.dataset.open ? null : row.dataset.open; renderAllVouches();
 });
 
-/* =================== reports =================== */
-let reports = [], reasons = {};
+/* ---------------- accounts ---------------- */
+async function loadAccounts() {
+  state.accounts = (await api('accounts')).accounts;
+  renderAccounts();
+}
+const aMatch = { all: () => true, published: (a) => a.status === 'published' && !a.suspended, draft: (a) => a.status === 'draft', suspended: (a) => a.suspended, reported: (a) => a.reports > 0 };
+function renderAccounts() {
+  if (!state.accounts) return;
+  for (const [f, fn] of Object.entries(aMatch)) document.querySelector(`[data-ac="${f}"]`).textContent = state.accounts.filter(fn).length;
+  for (const b of $('aFilters').children) b.setAttribute('aria-pressed', String(b.dataset.f === state.aFilter));
+  const q = $('aSearch').value.trim().toLowerCase().replace(/^@/, '');
+  const rows = state.accounts.filter(aMatch[state.aFilter]).filter((a) => !q || [a.name, a.handle, a.username, a.id].some((x) => String(x || '').toLowerCase().includes(q)));
+  const badges = (a) => [a.suspended ? '<span class="badge bad">Suspended</span>' : a.status === 'published' ? '<span class="badge ok">Published</span>' : '<span class="badge">Draft</span>',
+    a.featured ? '<span class="badge accent">Spotlight</span>' : '', a.reports ? `<span class="badge warn">${plural(a.reports, 'report', 'reports')}</span>` : ''].join(' ');
+  $('aTable').innerHTML = rows.length ? `<thead><tr><th>Person</th><th>Status</th><th>Roles</th><th>Vouches</th><th>Joined</th></tr></thead><tbody>${rows.slice(0, 500).map((a) => `
+    <tr class="row" data-id="${esc(a.id)}">
+      <td><div class="who">${avatar(a.avatar, a.name).replace('class="av"', '')}<div><b>${esc(a.name)}</b><span>${a.handle ? '@' + esc(a.handle) : 'no handle'}${a.username ? ` · ${esc(a.username)}` : ''}</span></div></div></td>
+      <td>${badges(a)}</td>
+      <td class="num">${a.verified}/${a.roles} verified${a.inReview ? ` · ${a.inReview} waiting` : ''}</td>
+      <td class="num">${a.vouches}</td>
+      <td class="num">${date(a.createdAt)}</td></tr>`).join('')}</tbody>`
+    : `<tbody><tr><td class="table-empty">${q ? 'Nobody matches your search.' : 'No accounts here.'}</td></tr></tbody>`;
+}
+$('aFilters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; state.aFilter = b.dataset.f; renderAccounts(); });
+$('aSearch').addEventListener('input', renderAccounts);
+$('aTable').addEventListener('click', (e) => { const r = e.target.closest('tr.row'); if (r) location.hash = `account/${r.dataset.id}`; });
+
+/* ---------------- one account (drawer) ---------------- */
+function closeDrawer(silent) {
+  $('drawer').hidden = true; $('drawerBg').hidden = true; state.account = null;
+  if (!silent && location.hash.startsWith('#account/')) location.hash = 'accounts';
+}
+async function openAccount(id) {
+  $('drawer').hidden = false; $('drawerBg').hidden = false;
+  if (state.account?.id !== id) $('drawer').innerHTML = '<div class="empty">Loading…</div>';
+  try { state.account = (await api(`account?id=${encodeURIComponent(id)}`)).account; renderAccount(); }
+  catch (e) { $('drawer').innerHTML = `<div class="empty"><b>Can't open this account</b>${esc(e.message)}<br><button type="button" class="btn ghost sm" data-close>Close</button></div>`; }
+}
+const STATE_BADGE = { verified: '<span class="badge ok">Verified</span>', in_review: '<span class="badge warn">In review</span>', rejected: '<span class="badge bad">Not verified</span>', none: '<span class="badge">Not submitted</span>' };
+function renderAccount() {
+  const a = state.account;
+  const status = a.suspended ? '<span class="badge bad">Suspended</span>' : a.status === 'published' ? '<span class="badge ok">Published</span>' : '<span class="badge">Draft</span>';
+  const roles = a.roles.map((r) => `<div class="dr-row" data-role="${esc(r.id)}"><div>
+      <b>${esc(r.role)} · ${esc(r.server)}</b> ${STATE_BADGE[r.state] || STATE_BADGE.none}
+      <p>${esc(fmtMonth(r.start) || '?')} – ${r.end ? esc(fmtMonth(r.end)) : 'Present'}${r.members ? ` · ${Number(r.members).toLocaleString()} members` : ''}${r.note ? ` · Note: ${esc(r.note)}` : ''}</p></div>
+      <div class="acts">${r.state !== 'verified' ? '<button type="button" class="btn ok sm" data-rstate="verified">Verify</button>' : ''}
+        ${r.state === 'verified' ? '<button type="button" class="btn quiet-danger sm" data-rstate="rejected">Unverify</button>' : ''}
+        ${r.state !== 'in_review' ? '<button type="button" class="btn ghost sm" data-rstate="in_review">Back to review</button>' : ''}</div></div>`).join('') || '<p class="dr-none">No roles added.</p>';
+  const vouches = a.vouches.map((v) => `<div class="dr-row" data-vid="${esc(v.id)}"><div>
+      <b>${esc(v.author || 'Someone')}</b> ${stars(v.rating)}<p>${esc((v.text || '').slice(0, 220))}</p><p>${date(v.date)}${v.authorHandle ? ` · ${cardLink(v.authorHandle)}` : ''}</p></div>
+      <div class="acts"><button type="button" class="btn quiet-danger sm" data-rmvouch>Remove</button></div></div>`).join('') || '<p class="dr-none">No approved vouches.</p>';
+  const written = a.written.length ? `<div class="tags">${a.written.slice(0, 40).map((v) => `<span>${esc(v.rating)}★ → <button type="button" class="linkish" data-account="${esc(v.targetId)}">${esc(v.targetHandle ? '@' + v.targetHandle : v.targetId)}</button></span>`).join('')}</div>` : '<p class="dr-none">None.</p>';
+  const reports = a.reports.map((r) => `<div class="dr-row"><div><b>${esc(r.reason)}</b> <span class="badge${r.status === 'open' ? ' warn' : ''}">${esc(r.status)}</span><p>${esc(r.text)}</p><p>${date(r.createdAt)} · by ${esc(r.reporterName || r.reporterUsername || 'someone')}</p></div></div>`).join('') || '<p class="dr-none">No reports.</p>';
+  $('drawer').innerHTML = `
+    <header class="dr-head">${avatar(a.avatar, a.name, '')}
+      <div><h2 id="dTitle">${esc(a.name)} ${status}${a.team ? ' <span class="badge accent">Team</span>' : ''}${a.featuredUntil ? ' <span class="badge accent">Spotlight</span>' : ''}</h2>
+        <p>${a.handle ? '@' + esc(a.handle) : 'No handle'}${a.username ? ` · Discord: ${esc(a.username)}` : ''}</p></div>
+      ${a.url ? `<a class="icon-btn" href="${esc(a.url)}" target="_blank" rel="noopener" title="Open card" aria-label="Open card"><svg><use href="#i-ext"/></svg></a>` : ''}
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    </header>
+    ${a.suspended ? `<div class="dr-sec"><div class="flag"><svg><use href="#i-warn"/></svg>Suspended ${date(a.suspended.at)}${a.suspended.reason ? `: ${esc(a.suspended.reason)}` : ''}. Their card is hidden everywhere.</div></div>` : ''}
+    <section class="dr-sec"><h3>Overview</h3>
+      <dl class="facts">
+        <div><dt>Discord ID</dt><dd class="mono">${esc(a.id)}</dd></div>
+        <div><dt>Joined</dt><dd>${date(a.createdAt)}</dd></div>
+        <div><dt>Headline</dt><dd>${esc(a.headline || '–')}</dd></div>
+        <div><dt>Vouches</dt><dd>${a.vouches.length} approved · ${a.rejectedAbout} rejected</dd></div>
+        <div><dt>Spotlight</dt><dd>${a.featuredUntil ? 'Until ' + date(a.featuredUntil) : 'No'}</dd></div>
+        <div><dt>Listings</dt><dd>${a.listings.map((l) => esc(l.guildName)).join(', ') || 'None'}</dd></div>
+      </dl></section>
+    <section class="dr-sec"><h3>Staff roles <span>${a.roles.filter((r) => r.state === 'verified').length}/${a.roles.length} verified</span></h3><div class="dr-list">${roles}</div></section>
+    <section class="dr-sec"><h3>Vouches on their card <span>${a.vouches.length}</span></h3><div class="dr-list">${vouches}</div></section>
+    <section class="dr-sec"><h3>Vouches they wrote <span>${a.written.length}</span></h3>${written}</section>
+    <section class="dr-sec"><h3>Reports about them <span>${a.reports.length}</span></h3><div class="dr-list">${reports}</div></section>
+    <section class="dr-sec"><h3>Manage</h3><div class="danger-zone">
+      <div class="dz-row"><div><b>${a.suspended ? 'Unsuspend account' : 'Suspend account'}</b><p>${a.suspended ? 'Show their card again everywhere.' : 'Hides their card everywhere. They can still sign in and appeal.'}</p></div>
+        <button type="button" class="btn ${a.suspended ? 'ghost' : 'quiet-danger'} sm" data-act="${a.suspended ? 'unsuspend' : 'suspend'}">${a.suspended ? 'Unsuspend' : 'Suspend'}</button></div>
+      ${a.status === 'published' ? `<div class="dz-row"><div><b>Unpublish card</b><p>Turns it back into a draft. They can fix it and publish again.</p></div><button type="button" class="btn quiet-danger sm" data-act="unpublish">Unpublish</button></div>
+      <div class="dz-row"><div><b>${a.featuredUntil ? 'Stop Spotlight' : 'Add to Spotlight'}</b><p>${a.featuredUntil ? `Featured until ${date(a.featuredUntil)}.` : 'Show their card at the top of Explore for 30 days.'}</p></div>
+        <button type="button" class="btn ghost sm" data-act="${a.featuredUntil ? 'unfeature' : 'feature'}">${a.featuredUntil ? 'Stop' : 'Feature 30 days'}</button></div>` : ''}
+      ${a.handle ? `<div class="dz-row"><div><b>Take back @${esc(a.handle)}</b><p>Frees the handle (e.g. impersonation). Their card goes back to draft until they pick a new one.</p></div><button type="button" class="btn quiet-danger sm" data-act="release-handle">Take back</button></div>` : ''}
+      <div class="dz-row red"><div><b>Delete account</b><p>Removes their card, vouches they wrote, likes, reports and listings for good.</p></div><button type="button" class="btn danger sm" data-act="delete">Delete</button></div>
+    </div></section>`;
+}
+async function accountAction(action, extra = {}) {
+  const a = state.account;
+  const Q = {
+    suspend: { title: `Suspend ${a.name}?`, text: 'Their card is hidden everywhere. They get a notification with your reason.', ok: 'Suspend', danger: true, input: { label: 'Reason (sent to them)', placeholder: 'E.g. fake roles' } },
+    unsuspend: { title: `Unsuspend ${a.name}?`, text: 'Their card becomes visible again.', ok: 'Unsuspend' },
+    unpublish: { title: 'Unpublish this card?', text: 'They get a notification and can publish again after fixing it.', ok: 'Unpublish', danger: true, input: { label: 'Reason (sent to them)', placeholder: 'Optional' } },
+    'release-handle': { title: `Take back @${a.handle}?`, text: 'The handle becomes free and their card goes back to draft.', ok: 'Take back', danger: true, input: { label: 'Reason (sent to them)', placeholder: 'E.g. impersonating a server' } },
+    feature: { title: 'Feature for 30 days?', text: 'Their card shows at the top of Explore.', ok: 'Feature' },
+    unfeature: { title: 'Stop featuring?', ok: 'Stop' },
+    delete: { title: `Delete ${a.name}'s account?`, text: 'This can’t be undone.', ok: 'Delete for good', danger: true, input: { label: `Type ${a.handle ? '@' + a.handle : a.id} to confirm`, placeholder: a.handle ? '@' + a.handle : a.id, required: true } },
+  }[action];
+  let typed = '';
+  if (Q) { const r = await ask(Q); if (r === null || r === false) return; if (typeof r === 'string') typed = r; }
+  try {
+    await api('account-action', { id: a.id, action, reason: typed, note: typed, confirm: typed, ...extra });
+    toast('Saved.');
+    loadAccounts().catch(() => {});
+    if (action === 'delete') { location.hash = 'accounts'; return; }
+    await openAccount(a.id);
+  } catch (e) { fail(e); }
+}
+$('drawer').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-close]')) return closeDrawer();
+  const other = e.target.closest('[data-account]'); if (other) { location.hash = `account/${other.dataset.account}`; return; }
+  const act = e.target.closest('[data-act]'); if (act) return accountAction(act.dataset.act);
+  const rs = e.target.closest('[data-rstate]');
+  if (rs) {
+    const roleId = rs.closest('[data-role]').dataset.role, st = rs.dataset.rstate;
+    let note = '';
+    if (st === 'rejected') { const r = await ask({ title: 'Remove the Verified badge?', ok: 'Unverify', danger: true, input: { label: 'Reason (sent to them)', placeholder: 'Optional' } }); if (r === null) return; note = r; }
+    try { await api('account-action', { id: state.account.id, action: 'role', roleId, state: st, note }); toast('Role updated.'); await openAccount(state.account.id); loadQueue().catch(() => {}); }
+    catch (ex) { fail(ex); }
+    return;
+  }
+  if (e.target.closest('[data-rmvouch]')) {
+    const vid = e.target.closest('[data-vid]').dataset.vid;
+    const note = await ask({ title: 'Remove this vouch?', text: 'Both people get a notification. You can find it later under All vouches.', ok: 'Remove', danger: true, input: { label: 'Reason', placeholder: 'E.g. alt account' } });
+    if (note === null) return;
+    try { await api('vouch-action', { action: 'remove', targetId: state.account.id, vouchId: vid, note }); toast('Vouch removed.'); state.all = null; await openAccount(state.account.id); }
+    catch (ex) { fail(ex); }
+  }
+});
+$('drawerBg').addEventListener('click', () => closeDrawer());
+
+/* ---------------- reports ---------------- */
 async function loadReports() {
-  const d = await api('reports'); reports = d.reports; reasons = d.reasons;
-  counts.reports = reports.filter((r) => r.status === 'open').length;
-  renderCounts(); if (page === 'reports') renderReports();
+  const d = await api('reports'); state.reports = d;
+  setCount('reports', d.reports.filter((r) => r.status === 'open').length);
+  if (state.view === 'reports') renderReports();
 }
 function renderReports() {
-  const st = $('reportStatus').value;
-  const shown = reports.filter((r) => st === 'all' || (st === 'open' ? r.status === 'open' : r.status !== 'open'));
-  $('reportList').innerHTML = shown.length ? shown.map((r) => `<article class="review-entry" data-id="${esc(r.id)}">
-    <div class="review-entry-head"><span class="review-entry-icon" style="color:#ffb3c0;background:#3a1b26">${icon('flag')}</span>
-      <div class="review-entry-heading"><h3>${esc(reasons[r.reason] || r.reason)}: ${r.targetUrl ? profileLink(r.targetUrl, r.targetHandle) : esc(r.targetName)}
-        ${r.reportsOnCard > 1 ? `<span class="pill rejected">${r.reportsOnCard} reports on this card</span>` : ''}${r.targetSuspended ? ' <span class="pill rejected">hidden</span>' : ''}</h3>
-      <p>Reported by ${r.reporterHandle ? profileLink(`/u/${r.reporterHandle}`, r.reporterHandle) : `@${esc(r.reporterUsername || r.reporterName)}`}</p></div>
-      <time>${age(Date.parse(r.createdAt))}</time></div>
-    <div class="review-entry-body"><blockquote>${esc(r.text)}</blockquote>
-      ${r.status === 'open' ? `<div class="review-decision"><label><span class="sr">Note</span><input maxlength="300" placeholder="Note (sent to the reporter / reason for hiding)"></label>
-        <button type="button" class="review-button" data-act="dismiss">Dismiss</button>
-        <button type="button" class="review-button" data-act="resolve">Resolved</button>
-        <button type="button" class="review-button reject" data-act="suspend">Hide card</button>
-        <button type="button" class="review-button" data-open="${esc(r.targetHandle)}">Open in Cards</button></div>`
-      : `<p class="adm-facts">${r.status === 'dismissed' ? 'Dismissed' : 'Resolved'}${r.action === 'suspend' ? ' · card hidden' : ''} on ${day(r.handledAt)}${r.note ? ` · ${esc(r.note)}` : ''}</p>`}</div>
-  </article>`).join('') : `<div class="review-empty">${icon('check')}<strong>No reports</strong>Nothing to look at here.</div>`;
+  const d = state.reports; if (!d) return;
+  for (const b of $('rFilters').children) b.setAttribute('aria-pressed', String(b.dataset.f === state.rFilter));
+  const rows = d.reports.filter((r) => (state.rFilter === 'open' ? r.status === 'open' : r.status !== 'open'));
+  $('rList').innerHTML = rows.map((r) => `<article class="item" data-id="${esc(r.id)}">
+    <div class="item-head"><div><h3>${esc(d.reasons[r.reason] || r.reason)} ${r.reportsOnCard > 1 ? `<span class="badge warn">${r.reportsOnCard} reports on this card</span>` : ''}${r.targetSuspended ? '<span class="badge bad">Suspended</span>' : ''}</h3>
+      <p>About ${r.targetUrl ? `<a href="${esc(r.targetUrl)}" target="_blank" rel="noopener">@${esc(r.targetHandle)}</a>` : esc(r.targetName)} · from ${esc(r.reporterHandle ? '@' + r.reporterHandle : r.reporterUsername || r.reporterName)}</p></div>
+      <time>${date(r.createdAt)}</time></div>
+    <div class="quote">${esc(r.text)}</div>
+    ${r.status === 'open' ? `<div class="item-actions"><input maxlength="300" placeholder="Note (sent to the reporter, or the reason when suspending)">
+      <button type="button" class="btn ghost sm" data-account="${esc(r.targetId)}">Open account</button>
+      <button type="button" class="btn ghost sm" data-ract="dismiss">Dismiss</button>
+      <button type="button" class="btn ghost sm" data-ract="resolve">Resolved</button>
+      <button type="button" class="btn danger sm" data-ract="suspend">Suspend card</button></div>`
+      : `<p class="meta">${r.status === 'dismissed' ? 'Dismissed' : 'Resolved'}${r.action === 'suspend' ? ' · card suspended' : ''} on ${date(r.handledAt)}${r.note ? ` · “${esc(r.note)}”` : ''}</p>`}
+  </article>`).join('') || `<div class="empty"><svg><use href="#i-check"/></svg><b>${state.rFilter === 'open' ? 'No open reports' : 'Nothing handled yet'}</b></div>`;
 }
-$('reportStatus').addEventListener('change', renderReports);
-$('reportList').addEventListener('click', async (e) => {
-  const open = e.target.closest('[data-open]');
-  if (open) { $('cardHandle').value = open.dataset.open; show('cards'); lookupCard(); return; }
-  const b = e.target.closest('button[data-act]'); if (!b) return;
-  if (b.dataset.act === 'suspend' && !confirm('Hide this card from StaffCard? The owner gets a notification and can appeal.')) return;
+$('rFilters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { state.rFilter = b.dataset.f; renderReports(); } });
+$('rList').addEventListener('click', async (e) => {
+  const acc = e.target.closest('[data-account]'); if (acc) { location.hash = `account/${acc.dataset.account}`; return; }
+  const b = e.target.closest('[data-ract]'); if (!b) return;
+  if (b.dataset.ract === 'suspend' && !await ask({ title: 'Suspend this card?', text: 'It is hidden everywhere. The owner gets a notification and can appeal.', ok: 'Suspend', danger: true })) return;
   const row = b.closest('[data-id]'); b.disabled = true;
-  try { await api('report', { id: row.dataset.id, action: b.dataset.act, note: row.querySelector('input').value }); toast('Done. The reporter got a notification.'); await loadReports(); }
-  catch (ex) { toast(ex.message); b.disabled = false; }
+  try { await api('report', { id: row.dataset.id, action: b.dataset.ract, note: row.querySelector('input').value }); toast('Done. The reporter got a notification.'); await loadReports(); }
+  catch (ex) { fail(ex); b.disabled = false; }
 });
 
-/* =================== cards & vouches =================== */
-let card = null;
-async function lookupCard() {
-  const h = $('cardHandle').value.trim().replace(/^@/, '').toLowerCase();
-  if (!h) return;
-  $('cardResult').innerHTML = '<div class="review-empty">Loading…</div>';
-  try { card = await api(`vouches?handle=${encodeURIComponent(h)}`); renderCard(); }
-  catch (e) { $('cardResult').innerHTML = `<div class="review-empty"><strong>${esc(e.message)}</strong>Check the handle.</div>`; }
+/* ---------------- Explore listings ---------------- */
+async function loadListings() {
+  state.listings = (await api('listings')).listings;
+  setCount('listings', state.listings.filter((l) => l.status === 'pending').length);
+  if (state.view === 'listings') renderListings();
 }
-function renderCard() {
-  const c = card;
-  $('cardResult').innerHTML = `<div class="adm-card-head"><div><h3>${esc(c.name)} <a href="/u/${esc(c.handle)}" target="_blank" rel="noopener">@${esc(c.handle)}</a></h3>
-      <p>${c.published ? 'Published' : 'Draft'}${c.suspended ? ' · <b style="color:var(--danger)">hidden by the team</b>' : ''} · ${c.vouches.length} approved vouch${c.vouches.length === 1 ? '' : 'es'}</p></div>
-      <div class="review-decision" style="margin:0">
-        <button type="button" class="review-button${c.suspended ? '' : ' reject'}" id="toggleSuspend">${c.suspended ? 'Show card again' : 'Hide card'}</button>
-        ${c.published && !c.suspended ? '<button type="button" class="review-button" id="featureCard">★ Feature 30 days</button>' : ''}</div></div>
-    ${c.vouches.length ? c.vouches.map((v) => `<article class="review-entry" data-vid="${esc(v.id)}">
-      <div class="review-entry-head"><span class="review-entry-icon vouch">${icon('vouch')}</span><div class="review-entry-heading"><h3>${esc(v.author || 'Unknown')}${v.imported ? ' <span class="pill">imported</span>' : ''}</h3>
-        <p>${'★'.repeat(+v.rating || 0)} · ${day(v.date)}${v.authorHandle ? ` · ${profileLink(`/u/${v.authorHandle}`, v.authorHandle)}` : ''}</p></div></div>
-      <div class="review-entry-body"><blockquote>${esc(v.text)}</blockquote><div class="review-decision"><label><span class="sr">Reason</span><input maxlength="300" placeholder="Reason (sent to both people)"></label>
-        <button type="button" class="review-button reject" data-remove>Remove vouch</button></div></div></article>`).join('')
-      : '<div class="review-empty"><strong>No approved vouches</strong></div>'}`;
-  $('toggleSuspend').onclick = async () => {
-    const on = !c.suspended;
-    const reason = on ? prompt('Why is this card being hidden? (sent to the owner)') : '';
-    if (on && reason === null) return;
-    try { await api('suspend', { handle: c.handle, on, reason }); toast(on ? 'Card hidden.' : 'Card visible again.'); lookupCard(); } catch (e) { toast(e.message); }
-  };
-  if ($('featureCard')) $('featureCard').onclick = async () => { try { await api('feature-staff', { handle: c.handle, days: 30 }); toast('Featured for 30 days.'); } catch (e) { toast(e.message); } };
+function renderListings() {
+  if (!state.listings) return;
+  for (const b of $('lFilters').children) b.setAttribute('aria-pressed', String(b.dataset.f === state.lFilter));
+  const rows = state.listings.filter((l) => l.status === state.lFilter);
+  $('lList').innerHTML = rows.map((l) => `<article class="item" data-id="${esc(l.id)}">
+    <div class="item-head"><img src="${esc(l.icon || '/logo.png')}" alt="" width="38" height="38">
+      <div><h3>${esc(l.guildName)} ${l.expired ? '<span class="badge">Expired</span>' : ''}${l.featuredUntil ? '<span class="badge accent">Spotlight</span>' : ''}</h3>
+      <p>${l.members ? `${Number(l.members).toLocaleString()} members · ` : ''}${esc(l.language || '')} · by ${l.owner?.handle ? cardLink(l.owner.handle) : '@' + esc(l.owner?.username || l.ownerId)} · <a href="${esc(l.invite)}" target="_blank" rel="noopener nofollow">invite</a></p></div>
+      <time>${date(l.updatedAt || l.createdAt)}</time></div>
+    <div><b>${esc(l.title)}</b></div>
+    <div class="quote">${esc(l.description)}</div>
+    ${l.requirements ? `<p class="meta">Requirements: ${esc(l.requirements)}</p>` : ''}
+    <div class="tags">${(l.roles || []).map((r) => `<span>${esc(r)}</span>`).join('')}</div>
+    ${l.status === 'live' ? `<p class="meta">Live until ${date(l.expiresAt)}${l.featuredUntil ? ` · Spotlight until ${date(l.featuredUntil)}` : ''}</p>` : ''}${l.note ? `<p class="meta">Note: ${esc(l.note)}</p>` : ''}
+    <div class="item-actions"><input maxlength="300" placeholder="Note to the owner (optional)">
+      ${l.status !== 'live' ? '<button type="button" class="btn danger sm" data-lact="reject">Reject</button><button type="button" class="btn ok sm" data-lact="approve">Approve</button>' : ''}
+      ${l.status === 'live' ? `<button type="button" class="btn ghost sm" data-lact="${l.featuredUntil ? 'unfeature' : 'feature'}">${l.featuredUntil ? 'Stop Spotlight' : 'Spotlight 30 days'}</button>` : ''}
+      <button type="button" class="btn quiet-danger sm" data-lact="remove">Remove</button></div>
+  </article>`).join('') || `<div class="empty"><svg><use href="#i-check"/></svg><b>No listings here</b></div>`;
 }
-$('cardFind').addEventListener('submit', (e) => { e.preventDefault(); lookupCard(); });
-$('cardResult').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-remove]'); if (!b) return;
-  const row = b.closest('[data-vid]');
-  if (!confirm('Remove this vouch from the card? Both people get a notification.')) return;
-  b.disabled = true;
-  try { await api('remove-vouch', { handle: card.handle, vouchId: row.dataset.vid, note: row.querySelector('input').value }); toast('Vouch removed.'); lookupCard(); }
-  catch (ex) { toast(ex.message); b.disabled = false; }
+$('lFilters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { state.lFilter = b.dataset.f; renderListings(); } });
+$('lList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-lact]'); if (!b) return;
+  if (b.dataset.lact === 'remove' && !await ask({ title: 'Remove this listing?', text: 'The owner gets a notification.', ok: 'Remove', danger: true })) return;
+  const row = b.closest('[data-id]'); b.disabled = true;
+  try { await api('listing', { id: row.dataset.id, action: b.dataset.lact, note: row.querySelector('input').value, days: 30 }); toast('Saved. The owner got a notification.'); await loadListings(); }
+  catch (ex) { fail(ex); b.disabled = false; }
 });
 
-/* =================== featured =================== */
-async function loadFeatured() {
-  const d = await api('featured');
-  counts.requests = d.requests.filter((r) => r.status === 'open').length;
-  renderCounts();
-  $('requestList').innerHTML = d.requests.length ? d.requests.map((r) => `<article class="review-entry" data-id="${esc(r.id)}">
-    <div class="review-entry-head"><span class="review-entry-icon" style="color:#ffd27a;background:#3a2e14">${icon('star')}</span>
-      <div class="review-entry-heading"><h3>${r.kind === 'server' ? esc(r.guildName) : `Card ${r.handle ? `@${esc(r.handle)}` : ''}`} · ${r.months} month${r.months > 1 ? 's' : ''} <span class="pill ${r.status === 'open' ? 'pending' : r.status === 'active' ? 'live' : 'rejected'}">${esc(r.status)}</span></h3>
-      <p>From @${esc(r.username)} (Discord ID ${esc(r.userId)}) · ${day(r.createdAt)}</p></div></div>
-    <div class="review-entry-body">${r.note ? `<blockquote>${esc(r.note)}</blockquote>` : ''}
-      ${r.status === 'open' ? '<div class="review-decision"><button type="button" class="review-button reject" data-act="decline">Decline</button><button type="button" class="review-button approve" data-act="activate">Paid: switch on</button></div>' : ''}</div>
-  </article>`).join('') : `<div class="review-empty">${icon('check')}<strong>No requests yet</strong></div>`;
-  $('featuredList').innerHTML = [...d.staff.map((s) => `<article class="review-entry"><div class="review-entry-head"><span class="review-entry-icon">${icon('user')}</span><div class="review-entry-heading"><h3><a href="/u/${esc(s.handle)}" target="_blank" rel="noopener">${esc(s.name)}</a></h3><p>Card · until ${day(s.until)}</p></div><button type="button" class="review-button reject" data-unfeature="${esc(s.handle)}">Stop</button></div></article>`),
-    ...d.servers.map((s) => `<article class="review-entry"><div class="review-entry-head"><span class="review-entry-icon">${icon('server')}</span><div class="review-entry-heading"><h3>${esc(s.guildName)}</h3><p>Server · until ${day(s.until)}</p></div><button type="button" class="review-button reject" data-unfeature-server="${esc(s.id)}">Stop</button></div></article>`)].join('')
-    || '<div class="review-empty"><strong>Nobody is featured right now</strong></div>';
+/* ---------------- Spotlight ---------------- */
+async function loadSpotlight() {
+  const d = await api('featured'); state.spotlight = d;
+  setCount('spotlight', d.requests.filter((r) => r.status === 'open').length);
+  if (state.view !== 'spotlight') return;
+  const reqs = [...d.requests].sort((a, b) => (a.status === 'open' ? -1 : 0) - (b.status === 'open' ? -1 : 0));
+  $('sRequests').innerHTML = reqs.map((r) => `<article class="item" data-id="${esc(r.id)}">
+    <div class="item-head"><div><h3>${r.kind === 'server' ? esc(r.guildName) : `Card ${r.handle ? '@' + esc(r.handle) : ''}`} · ${plural(r.months, 'month', 'months')}
+      <span class="badge ${r.status === 'open' ? 'warn' : r.status === 'active' ? 'ok' : ''}">${esc(r.status)}</span></h3>
+      <p>From @${esc(r.username)} · <span class="mono">${esc(r.userId)}</span></p></div><time>${date(r.createdAt)}</time></div>
+    ${r.note ? `<div class="quote">${esc(r.note)}</div>` : ''}
+    ${r.status === 'open' ? '<div class="item-actions"><button type="button" class="btn ghost sm" data-sact="decline">Decline</button><button type="button" class="btn ok sm" data-sact="activate">Paid: switch on</button></div>' : ''}
+  </article>`).join('') || '<p class="meta">No requests yet.</p>';
+  $('sActive').innerHTML = [...d.staff.map((s) => `<article class="item"><div class="item-head"><div><h3>${cardLink(s.handle, s.name)}</h3><p>Card · until ${date(s.until)}</p></div>
+      <button type="button" class="btn quiet-danger sm" data-unfeature="${esc(s.handle)}">Stop</button></div></article>`),
+  ...d.servers.map((s) => `<article class="item"><div class="item-head"><div><h3>${esc(s.guildName)}</h3><p>Server · until ${date(s.until)}</p></div>
+      <button type="button" class="btn quiet-danger sm" data-unfeature-server="${esc(s.id)}">Stop</button></div></article>`)].join('') || '<p class="meta">Nobody is featured right now.</p>';
 }
-$('requestList').addEventListener('click', async (e) => {
-  const b = e.target.closest('button[data-act]'); if (!b) return;
-  if (b.dataset.act === 'activate' && !confirm('Has this been paid? It switches on right away.')) return;
-  b.disabled = true;
-  try { await api('feature-request', { id: b.closest('[data-id]').dataset.id, action: b.dataset.act }); toast('Done. They got a notification.'); loadFeatured(); }
-  catch (ex) { toast(ex.message); b.disabled = false; }
-});
-$('featuredList').addEventListener('click', async (e) => {
-  const s = e.target.closest('[data-unfeature]'), v = e.target.closest('[data-unfeature-server]');
+$('view-spotlight').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-sact]');
   try {
-    if (s) await api('feature-staff', { handle: s.dataset.unfeature, remove: true });
-    else if (v) await api('listing', { id: v.dataset.unfeatureServer, action: 'unfeature' });
+    if (b) {
+      if (b.dataset.sact === 'activate' && !await ask({ title: 'Has this been paid?', text: 'It switches on right away and they get a notification.', ok: 'Switch on' })) return;
+      await api('feature-request', { id: b.closest('[data-id]').dataset.id, action: b.dataset.sact });
+    } else if (e.target.closest('[data-unfeature]')) await api('feature-staff', { handle: e.target.closest('[data-unfeature]').dataset.unfeature, remove: true });
+    else if (e.target.closest('[data-unfeature-server]')) await api('listing', { id: e.target.closest('[data-unfeature-server]').dataset.unfeatureServer, action: 'unfeature' });
     else return;
-    toast('Stopped featuring.'); loadFeatured();
-  } catch (ex) { toast(ex.message); }
-});
-$('featureForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try { await api('feature-staff', { handle: $('featureHandle').value.trim().replace(/^@/, ''), days: +$('featureDays').value }); toast('Featured.'); $('featureHandle').value = ''; loadFeatured(); }
-  catch (ex) { toast(ex.message); }
+    toast('Done.'); await loadSpotlight();
+  } catch (ex) { fail(ex); }
 });
 
-/* =================== history =================== */
+/* ---------------- history ---------------- */
 async function loadHistory() {
   const { history } = await api('history');
   const what = (h) => (h.type === 'review'
     ? `${h.decision === 'approve' ? 'Approved' : 'Rejected'} ${h.kind === 'role' ? 'role' : 'vouch'}${h.title ? `: ${esc(h.title)}` : ''}`
-    : `${esc(h.action.replace(/-/g, ' '))}${h.targetHandle ? ` @${esc(h.targetHandle)}` : ''}${h.guildName ? ` ${esc(h.guildName)}` : ''}${h.user ? ` for @${esc(h.user)}` : ''}`);
-  $('historyList').innerHTML = history.length ? `<ul class="adm-history">${history.map((h) => `<li><time>${age(Date.parse(h.at))}</time><b>${esc(h.staffName)}</b><span>${what(h)}${h.note ? ` <em>“${esc(h.note)}”</em>` : ''}</span></li>`).join('')}</ul>`
-    : '<div class="review-empty"><strong>No decisions yet</strong></div>';
+    : `${esc(String(h.action).replace(/-/g, ' '))}${h.targetHandle ? ` @${esc(h.targetHandle)}` : ''}${h.role ? ` (${esc(h.role)})` : ''}${h.guildName ? ` ${esc(h.guildName)}` : ''}`);
+  $('hList').innerHTML = history.map((h) => `<li><time title="${esc(h.at)}">${date(h.at)}</time><b>${esc(h.staffName)}</b><span>${what(h)}${h.note ? ` <em>“${esc(h.note)}”</em>` : ''}</span></li>`).join('')
+    || '<li><span class="meta">No decisions yet.</span></li>';
 }
 
-/* =================== pages =================== */
-const LOADERS = { reviews: loadQueue, listings: loadListings, reports: loadReports, featured: loadFeatured, history: loadHistory, cards: async () => {} };
-async function show(next, f) {
-  page = next;
-  if (f) filter = f;
-  for (const p of document.querySelectorAll('.adm-page')) p.hidden = p.id !== `page-${page}`;
-  $('pageTitle').textContent = PAGES[page][0]; $('pageSub').textContent = PAGES[page][1];
-  for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.page === page && (page !== 'reviews' || b.dataset.filter === filter)));
-  if (page !== 'reviews' && !location.hash.startsWith('#queue/')) history.replaceState(null, '', `#${page}`);
-  else if (page === 'reviews' && !location.hash.startsWith('#queue/')) history.replaceState(null, '', location.pathname);
-  try { await LOADERS[page](); if (page === 'reviews') render(); if (page === 'listings') renderListings(); if (page === 'reports') renderReports(); }
-  catch (e) { toast(e.message); }
-}
-nav.addEventListener('click', (e) => { const b = e.target.closest('button[data-page]'); if (b && ready) show(b.dataset.page, b.dataset.filter); });
-refresh.addEventListener('click', () => show(page));
+const LOADERS = { 'all-vouches': loadAllVouches, accounts: loadAccounts, reports: loadReports, listings: loadListings, spotlight: loadSpotlight, history: loadHistory };
 
-async function start() {
-  try {
-    const me = await api('me');
-    perms = me.perms;
-  } catch (e) {
-    if (e.status === 401) showState('Sign in to the team dashboard', 'Use the Discord account that has your StaffCard team role.', '<br><a class="review-button approve" href="/api/auth/login?next=/admin/">Sign in with Discord</a>');
-    else if (e.status === 403) showState('Team access required', 'This Discord account doesn’t have the Admin or Verification Team role in the StaffCard server. If you just got the role, wait a few minutes and refresh.');
-    else showState('Could not load the dashboard', 'Try again in a moment.', '<br><button type="button" class="review-button" onclick="location.reload()">Try again</button>');
-    return;
+/* ---------------- start ---------------- */
+$('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); });
+$('reload').addEventListener('click', async () => {
+  const b = $('reload'); b.disabled = true;
+  try { if (state.view === 'roles' || state.view === 'vouches') await loadQueue(); else await LOADERS[state.view]?.(); toast('Up to date.'); }
+  catch (e) { fail(e); } finally { b.disabled = false; }
+});
+$('menuBtn').addEventListener('click', () => { const open = $('side').classList.toggle('open'); $('menuBtn').setAttribute('aria-expanded', String(open)); });
+window.addEventListener('hashchange', route);
+
+function gate(title, text, action = '') {
+  $('gate').hidden = false; $('app').hidden = true;
+  $('gateTitle').textContent = title; $('gateText').textContent = text; $('gateAction').innerHTML = action;
+}
+
+(async function start() {
+  let me;
+  try { me = await api('me'); }
+  catch (e) {
+    if (e.status === 401) return gate('StaffCard admin', 'Sign in with the Discord account that has your StaffCard team role.', '<a class="btn" href="/api/auth/login?next=/admin/">Sign in with Discord</a>');
+    if (e.status === 403) return gate('No access', 'This page is only for the StaffCard team.', '<a class="btn ghost" href="/">Back to StaffCard</a>');
+    return gate("Couldn't load the dashboard", 'Check your connection and try again.', '<button type="button" class="btn ghost" onclick="location.reload()">Try again</button>');
   }
-  for (const el of nav.querySelectorAll('[data-need]')) el.hidden = !perms[el.dataset.need];
-  $('navMe').textContent = perms.admin ? 'Admin' : 'Verification Team';
-  ready = true;
-  status.hidden = true; nav.hidden = false; refresh.hidden = false;
-  // Badge counts for the other pages, in the background.
-  if (perms.admin) { loadListings().catch(() => {}); loadReports().catch(() => {}); loadFeatured().catch(() => {}); }
-  const fromHash = location.hash.slice(1);
-  await show(PAGES[fromHash] && nav.querySelector(`[data-page="${fromHash}"]:not([hidden])`) ? fromHash : 'reviews');
-}
-start();
+  state.perms = me.perms;
+  $('meName').textContent = me.user.name; $('meRole').textContent = me.perms.admin ? 'Admin' : 'Verification Team';
+  if (me.user.avatar) $('meAvatar').src = me.user.avatar;
+  for (const el of document.querySelectorAll('[data-need]')) el.hidden = !state.perms[el.dataset.need];
+  $('gate').hidden = true; $('app').hidden = false;
+  await loadQueue().catch(fail);
+  if (state.perms.admin) { loadReports().catch(() => {}); loadListings().catch(() => {}); loadSpotlight().catch(() => {}); }
+  route();
+})();

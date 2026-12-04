@@ -3,156 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Team dashboard · StaffCard</title>
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#0c0a13">
+<title>Admin · StaffCard</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0d0c11">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=23">
-<link rel="stylesheet" href="/css/admin.css?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/admin.css?v=3">
 </head>
-<body class="review-app">
-<svg class="sr" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-  <symbol id="icon-inbox" viewBox="0 0 24 24"><path d="M4 14l2.5-8h11l2.5 8v5H4zM4 14h4l2 2h4l2-2h4"/></symbol>
-  <symbol id="icon-role" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
-  <symbol id="icon-vouch" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.5-.8L4 20l1.8-4.5a8 8 0 0 1-.8-4A7.5 7.5 0 0 1 12.5 4H13a7.5 7.5 0 0 1 7 7zM9.5 11.5l2 2 3.5-4"/></symbol>
-  <symbol id="icon-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="10" r="1.5"/><path d="M5.5 15a2.5 2.5 0 0 1 5 0m3-5h4m-4 4h4"/></symbol>
-  <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M10 4H5v16h5m0-8h10m-4-4 4 4-4 4"/></symbol>
-  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M5 9a7 7 0 0 1 12-3l3 5M4 13l3 5a7 7 0 0 0 12-3"/></symbol>
-  <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
-  <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
-  <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
-  <symbol id="icon-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></symbol>
-  <symbol id="icon-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></symbol>
-  <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
-  <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
-  <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3"/></symbol>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-role" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+  <symbol id="i-vouch" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.5-.8L4 20l1.8-4.5a8 8 0 0 1-.8-4A7.5 7.5 0 0 1 12.5 4H13a7.5 7.5 0 0 1 7 7z"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M5.5 9A7 7 0 0 1 18 7.5L20 11M4 13l2 3.5A7 7 0 0 0 18.5 15"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 </svg>
-<div class="review-shell">
-  <aside class="review-sidebar">
-    <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
-    <nav class="review-nav" aria-label="Dashboard" id="queueNav" hidden>
-      <p class="nav-label">Reviews</p>
-      <button type="button" data-page="reviews" data-filter="all" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#icon-inbox"/></svg>All reviews<span data-count="all"></span></button>
-      <button type="button" data-page="reviews" data-filter="roles" data-need="verify" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-role"/></svg>Role verification<span data-count="roles"></span></button>
-      <button type="button" data-page="reviews" data-filter="vouches" data-need="verify" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-vouch"/></svg>Vouches<span data-count="vouches"></span></button>
-      <p class="nav-label" data-need="admin">Explore</p>
-      <button type="button" data-page="listings" data-need="admin" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-server"/></svg>Server listings<span data-count="listings"></span></button>
-      <p class="nav-label" data-need="admin">Admin</p>
-      <button type="button" data-page="reports" data-need="admin" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-flag"/></svg>Reports<span data-count="reports"></span></button>
-      <button type="button" data-page="cards" data-need="admin" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-user"/></svg>Cards &amp; vouches</button>
-      <button type="button" data-page="featured" data-need="admin" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-star"/></svg>Featured<span data-count="requests"></span></button>
-      <button type="button" data-page="history" data-need="admin" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-history"/></svg>History</button>
+
+<div class="app" id="app" hidden>
+  <aside class="side" id="side">
+    <div class="side-top">
+      <a class="logo" id="siteLink" href="/"><img src="/logo.png" alt="" width="26" height="26"><span>StaffCard</span><em>Admin</em></a>
+    </div>
+    <nav class="nav" id="nav" aria-label="Sections">
+      <p class="nav-h">Verification</p>
+      <button type="button" data-view="roles" data-need="verify"><svg><use href="#i-role"/></svg>Roles<b data-count="roles"></b></button>
+      <button type="button" data-view="vouches" data-need="verify"><svg><use href="#i-vouch"/></svg>Vouches<b data-count="vouches"></b></button>
+      <p class="nav-h" data-need="admin">Records</p>
+      <button type="button" data-view="all-vouches" data-need="admin"><svg><use href="#i-archive"/></svg>All vouches</button>
+      <button type="button" data-view="accounts" data-need="admin"><svg><use href="#i-users"/></svg>Accounts</button>
+      <p class="nav-h" data-need="admin">Moderation</p>
+      <button type="button" data-view="reports" data-need="admin"><svg><use href="#i-flag"/></svg>Reports<b data-count="reports"></b></button>
+      <button type="button" data-view="listings" data-need="admin"><svg><use href="#i-server"/></svg>Explore listings<b data-count="listings"></b></button>
+      <button type="button" data-view="spotlight" data-need="admin"><svg><use href="#i-star"/></svg>Spotlight<b data-count="spotlight"></b></button>
+      <button type="button" data-view="history" data-need="admin"><svg><use href="#i-history"/></svg>History</button>
     </nav>
-    <nav class="review-nav review-account" aria-label="Account">
-      <p class="nav-me" id="navMe"></p>
-      <a href="/edit/"><svg class="ico" aria-hidden="true"><use href="#icon-card"/></svg>My card</a>
-      <a href="/api/auth/logout"><svg class="ico" aria-hidden="true"><use href="#icon-logout"/></svg>Sign out</a>
-    </nav>
+    <div class="side-me">
+      <img id="meAvatar" src="/img/default-avatar.png" alt="" width="32" height="32">
+      <div><b id="meName">Team member</b><span id="meRole">Admin</span></div>
+      <a class="icon-btn" href="/api/auth/logout" title="Sign out" aria-label="Sign out"><svg><use href="#i-out"/></svg></a>
+    </div>
   </aside>
-  <main class="review-main">
-    <header class="review-header">
-      <div><h1 id="pageTitle">Review queue</h1><p id="pageSub">Verify staff roles and review vouches.</p></div>
-      <button type="button" class="review-button" id="refresh" hidden><svg class="ico" aria-hidden="true"><use href="#icon-refresh"/></svg>Refresh</button>
+
+  <main class="main">
+    <header class="top">
+      <button type="button" class="icon-btn menu" id="menuBtn" aria-label="Menu" aria-controls="side" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+      <div class="top-title"><h1 id="title">Roles</h1><p id="subtitle"></p></div>
+      <button type="button" class="btn ghost" id="reload"><svg><use href="#i-refresh"/></svg><span>Refresh</span></button>
     </header>
-    <div class="review-state" id="status" role="status">Loading the dashboard…</div>
 
-    <!-- ===== Reviews ===== -->
-    <div id="page-reviews" class="adm-page" hidden>
-      <dl class="review-metrics" aria-label="Queue overview">
-        <div><dt><svg class="ico" aria-hidden="true"><use href="#icon-inbox"/></svg>Pending reviews</dt><dd data-count="all"></dd></div>
-        <div><dt><svg class="ico" aria-hidden="true"><use href="#icon-role"/></svg>Role requests</dt><dd data-count="roles"></dd></div>
-        <div><dt><svg class="ico" aria-hidden="true"><use href="#icon-vouch"/></svg>Vouches to review</dt><dd data-count="vouches"></dd></div>
-      </dl>
-      <div class="review-workspace">
-        <section class="review-panel review-queue" aria-labelledby="queueTitle">
-          <div class="review-toolbar">
-            <div><h2 id="queueTitle">All reviews</h2><p id="resultCount" role="status"></p></div>
-            <div class="review-controls">
-              <label class="review-search"><svg class="ico" aria-hidden="true"><use href="#icon-search"/></svg><span class="sr">Search reviews</span><input id="search" type="search" placeholder="Search reviews"></label>
-              <label><span class="sr">Show</span><select id="flagFilter"><option value="">Everything</option><option value="flagged">Only flagged</option><option value="clean">Only unflagged</option></select></label>
-              <label><span class="sr">Sort reviews</span><select id="sort"><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>
-            </div>
+    <!-- Roles + Vouches queues: list on the left, the selected item on the right -->
+    <section class="view" id="view-queue" hidden>
+      <div class="queue">
+        <div class="q-list-wrap">
+          <div class="q-tools">
+            <label class="check-all"><input type="checkbox" id="checkAll"><span>Select all</span></label>
+            <span class="q-keys"><kbd>J</kbd><kbd>K</kbd> move · <kbd>A</kbd> approve · <kbd>R</kbd> reject · <kbd>X</kbd> select</span>
           </div>
-          <div class="bulk-bar" id="bulkBar">
-            <label class="bulk-all"><input type="checkbox" id="selectAll"> <span id="selCount">Select all</span></label>
-            <input id="bulkNote" maxlength="300" placeholder="Note for selected (optional)">
-            <button type="button" class="review-button reject" id="bulkReject" disabled>Reject selected</button>
-            <button type="button" class="review-button approve" id="bulkApprove" disabled>Approve selected</button>
+          <div class="bulk" id="bulk" hidden>
+            <b id="bulkCount">0 selected</b>
+            <input id="bulkNote" maxlength="300" placeholder="Note for everyone (optional)">
+            <button type="button" class="btn danger sm" data-bulk="reject">Reject</button>
+            <button type="button" class="btn ok sm" data-bulk="approve">Approve</button>
           </div>
-          <div id="list" class="review-list"></div>
-        </section>
-        <aside class="review-context" aria-label="Queue context">
-          <section class="review-panel review-context-panel">
-            <h2><svg class="ico" aria-hidden="true"><use href="#icon-clock"/></svg>Oldest pending</h2>
-            <div id="oldest"></div>
-          </section>
-          <section class="review-panel review-context-panel">
-            <h2>Review criteria</h2>
-            <dl class="review-criteria">
-              <div><dt>Role verification</dt><dd>Confirm the role with the server owner or staff list before verifying it.</dd></div>
-              <div><dt>Vouches</dt><dd>Approve vouches that describe a genuine working relationship. Look at the flags: new Discord accounts and many vouches from one person are common with fakes.</dd></div>
-              <div><dt>Shortcuts</dt><dd><kbd>A</kbd> approve, <kbd>R</kbd> reject, <kbd>X</kbd> select, <kbd>J</kbd>/<kbd>K</kbd> next/previous.</dd></div>
-            </dl>
-          </section>
-        </aside>
+          <ul class="q-list" id="qList" aria-label="Waiting for review"></ul>
+        </div>
+        <article class="q-detail" id="qDetail" aria-live="polite"></article>
       </div>
-    </div>
+    </section>
 
-    <!-- ===== Listings ===== -->
-    <div id="page-listings" class="adm-page" hidden>
-      <section class="review-panel">
-        <div class="review-toolbar"><div><h2>Server listings</h2><p>Approve listings before they show on Explore. Live listings stay up for 30 days.</p></div>
-          <div class="review-controls"><label><span class="sr">Status</span><select id="listingStatus"><option value="pending">Waiting for review</option><option value="live">Live</option><option value="rejected">Rejected</option><option value="all">All</option></select></label></div></div>
-        <div id="listingList" class="review-list"></div>
-      </section>
-    </div>
-
-    <!-- ===== Reports ===== -->
-    <div id="page-reports" class="adm-page" hidden>
-      <section class="review-panel">
-        <div class="review-toolbar"><div><h2>Reports</h2><p>Only admins see this. Reporters are never shown to the reported person.</p></div>
-          <div class="review-controls"><label><span class="sr">Status</span><select id="reportStatus"><option value="open">Open</option><option value="closed">Handled</option><option value="all">All</option></select></label></div></div>
-        <div id="reportList" class="review-list"></div>
-      </section>
-    </div>
-
-    <!-- ===== Cards & vouches ===== -->
-    <div id="page-cards" class="adm-page" hidden>
-      <section class="review-panel">
-        <div class="review-toolbar"><div><h2>Look up a card</h2><p>See and remove approved vouches, hide or restore a card, or feature it.</p></div>
-          <form class="review-controls" id="cardFind"><label class="review-search"><svg class="ico" aria-hidden="true"><use href="#icon-search"/></svg><span class="sr">Handle</span><input id="cardHandle" placeholder="handle" autocomplete="off"></label><button class="review-button approve" type="submit">Open</button></form></div>
-        <div id="cardResult"><div class="review-empty"><strong>Enter a handle</strong>For example <code>nova</code> for staffcard/u/nova.</div></div>
-      </section>
-    </div>
-
-    <!-- ===== Featured ===== -->
-    <div id="page-featured" class="adm-page" hidden>
-      <div class="adm-cols">
-        <section class="review-panel">
-          <div class="review-toolbar"><div><h2>Feature requests</h2><p>Turn a request on after the person has paid.</p></div></div>
-          <div id="requestList" class="review-list"></div>
-        </section>
-        <section class="review-panel">
-          <div class="review-toolbar"><div><h2>Featured now</h2><p>Staff cards and servers at the top of Explore.</p></div></div>
-          <form class="adm-inline" id="featureForm"><input id="featureHandle" placeholder="Card handle" autocomplete="off"><select id="featureDays"><option value="30">30 days</option><option value="7">7 days</option><option value="90">90 days</option><option value="365">1 year</option></select><button class="review-button approve" type="submit">Feature card</button></form>
-          <div id="featuredList" class="review-list"></div>
-        </section>
+    <!-- All vouches -->
+    <section class="view" id="view-all-vouches" hidden>
+      <div class="toolbar">
+        <div class="seg" role="tablist" id="vTabs">
+          <button type="button" role="tab" data-tab="approved" aria-selected="true">Approved <b id="vCountA">0</b></button>
+          <button type="button" role="tab" data-tab="rejected" aria-selected="false">Rejected &amp; removed <b id="vCountR">0</b></button>
+        </div>
+        <label class="search"><svg><use href="#i-search"/></svg><input id="vSearch" type="search" placeholder="Search by person, card or text" autocomplete="off"></label>
       </div>
-    </div>
+      <div class="table-wrap"><table class="table" id="vTable"></table></div>
+    </section>
 
-    <!-- ===== History ===== -->
-    <div id="page-history" class="adm-page" hidden>
-      <section class="review-panel">
-        <div class="review-toolbar"><div><h2>History</h2><p>The latest 150 decisions by the team.</p></div></div>
-        <div id="historyList" class="review-list"></div>
-      </section>
-    </div>
+    <!-- Accounts -->
+    <section class="view" id="view-accounts" hidden>
+      <div class="toolbar">
+        <div class="seg" id="aFilters">
+          <button type="button" data-f="all" aria-pressed="true">All <b data-ac="all"></b></button>
+          <button type="button" data-f="published" aria-pressed="false">Published <b data-ac="published"></b></button>
+          <button type="button" data-f="draft" aria-pressed="false">Drafts <b data-ac="draft"></b></button>
+          <button type="button" data-f="suspended" aria-pressed="false">Suspended <b data-ac="suspended"></b></button>
+          <button type="button" data-f="reported" aria-pressed="false">Reported <b data-ac="reported"></b></button>
+        </div>
+        <label class="search"><svg><use href="#i-search"/></svg><input id="aSearch" type="search" placeholder="Name, @handle, username or Discord ID" autocomplete="off"></label>
+      </div>
+      <div class="table-wrap"><table class="table" id="aTable"></table></div>
+    </section>
+
+    <section class="view" id="view-reports" hidden>
+      <div class="toolbar"><div class="seg" id="rFilters"><button type="button" data-f="open" aria-pressed="true">Open</button><button type="button" data-f="closed" aria-pressed="false">Handled</button></div></div>
+      <div class="stack" id="rList"></div>
+    </section>
+
+    <section class="view" id="view-listings" hidden>
+      <div class="toolbar"><div class="seg" id="lFilters"><button type="button" data-f="pending" aria-pressed="true">Waiting</button><button type="button" data-f="live" aria-pressed="false">Live</button><button type="button" data-f="rejected" aria-pressed="false">Rejected</button></div></div>
+      <div class="stack" id="lList"></div>
+    </section>
+
+    <section class="view" id="view-spotlight" hidden>
+      <h2 class="sec-h">Requests</h2>
+      <div class="stack" id="sRequests"></div>
+      <h2 class="sec-h">Featured now</h2>
+      <div class="stack" id="sActive"></div>
+    </section>
+
+    <section class="view" id="view-history" hidden>
+      <ol class="history" id="hList"></ol>
+    </section>
   </main>
 </div>
-<script type="module" src="/js/admin.mjs?v=4"></script>
-<script type="module" src="/js/sfx.mjs?v=2"></script>
+
+<!-- One account, opened from Accounts -->
+<div class="drawer-bg" id="drawerBg" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-labelledby="dTitle" role="dialog" aria-modal="true"></aside>
+
+<!-- Sign in / no access / errors -->
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <img src="/logo.png" alt="" width="44" height="44">
+    <h1 id="gateTitle">StaffCard admin</h1>
+    <p id="gateText">Loading…</p>
+    <div id="gateAction"></div>
+  </div>
+</div>
+
+<dialog class="ask" id="ask">
+  <form method="dialog">
+    <h2 id="askTitle"></h2>
+    <p id="askText"></p>
+    <label class="field" id="askField" hidden><span id="askLabel"></span><input id="askInput" autocomplete="off"></label>
+    <div class="ask-actions"><button type="button" class="btn ghost" value="cancel" id="askCancel">Cancel</button><button type="submit" class="btn" value="ok" id="askOk">OK</button></div>
+  </form>
+</dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module" src="/js/admin.mjs?v=5"></script>
 </body>
 </html>

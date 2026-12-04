@@ -5,6 +5,7 @@
 //   queue/role/{ownerId}:{roleId}   role waiting for staff
 //   queue/vouch/{vouchId}           vouch waiting for staff
 //   vouchedby/{targetId}:{authorId} one vouch per author per card
+//   vouchrejected/{vouchId}         a rejected (or later removed) vouch, kept for admins: { ...vouch, status, note, staffId, at }
 import { emit } from './events.mjs';
 import { notify } from './notify.mjs';
 import { env, store } from './server.mjs';
@@ -91,11 +92,15 @@ export async function decide(key, decision, note, staffId) {
       await notify(item.targetId, { kind: 'vouch_received', title: `${item.authorName} vouched for you (${item.rating}★)`, text: item.text, link: '/edit/#vouches' });
       await notify(item.authorId, { kind: 'vouch_approved', title: `Your vouch for ${target} was approved`, text: 'It now shows on their card.', link: item.targetHandle ? `/u/${item.targetHandle}` : null });
     } else {
+      await s.setJSON(`vouchrejected/${item.id}`, { id: item.id, status: 'rejected', targetId: item.targetId, targetHandle: item.targetHandle || null,
+        targetName: item.targetName || null, author: item.authorName, authorId: item.authorId || null, authorHandle: item.authorHandle || null,
+        authorUsername: item.authorUsername || null, authorAvatar: item.authorAvatar || null, rating: item.rating, text: item.text,
+        date: item.createdAt, note: cleanNote || null, staffId, at: new Date().toISOString() });
       await notify(item.authorId, { kind: 'vouch_rejected', title: `Your vouch for ${target} wasn't approved`, text: cleanNote || 'Vouches need to describe real work you did together.', link: null });
     }
   }
   await s.setJSON(`reviewlog/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, { key, kind: item.kind, decision: approve ? 'approve' : 'reject', note: cleanNote, staffId, at: new Date().toISOString(),
-    authorId: item.authorId || null, ownerId: item.ownerId || item.targetId || null,
+    authorId: item.authorId || null, ownerId: item.ownerId || item.targetId || null, kept: item.kind === 'vouch' && !approve,
     title: item.kind === 'role' ? `${item.role} at ${item.server}` : `${item.authorName} → ${item.targetHandle ? '@' + item.targetHandle : item.targetName}` });
   await s.delete(key);
   return { ok: true };

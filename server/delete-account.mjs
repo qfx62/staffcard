@@ -46,6 +46,7 @@ export async function deleteAccount(id, acc) {
   await each(await s.list('listings/', { limit: 20000 }), ({ key, value }) => (value?.ownerId === id ? s.delete(key) : null));
   await each(await s.list('featurereq/', { limit: 20000 }), ({ key, value }) => (value?.userId === id ? s.delete(key) : null));
   await s.delete(`featured/staff/${id}`);
+  await each(await s.list('vouchrejected/', { limit: 20000 }), ({ key, value }) => (value?.targetId === id || value?.authorId === id ? s.delete(key) : null));
 
   // The account itself.
   if (handle) await s.delete(`handles/${handle}`);

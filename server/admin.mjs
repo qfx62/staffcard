@@ -15,12 +15,18 @@
 //   POST feature-request {id, action}               activate | decline a request (admin)
 //   POST suspend {handle, on, reason}               hide a card / show it again (admin)
 //   GET  history                                    the latest decisions (admin)
+//   GET  all-vouches                                every approved and rejected/removed vouch (admin)
+//   POST vouch-action {targetId, vouchId, action, note}   remove (approved) | restore | delete (rejected) (admin)
+//   GET  accounts                                   every account with a short summary (admin)
+//   GET  account?id=                                one account in full (admin)
+//   POST account-action {id, action, ...}           suspend | unsuspend | unpublish | release-handle | role | feature | unfeature | delete (admin)
 import { handleKey } from '../public/js/shared.mjs';
 import { emit } from './events.mjs';
 import { listingOut } from './explore.mjs';
 import { notify } from './notify.mjs';
 import { needFor, perms } from './perms.mjs';
 import { REPORT_REASONS } from './report.mjs';
+import { deleteAccount } from './delete-account.mjs';
 import { decide } from './review.mjs';
 import { avatarUrl, fail, json, loadAccount, ownerOfHandle, randomToken, sameOrigin, sessionUser, siteConfig, store, urlFor } from './server.mjs';
 
@@ -28,6 +34,8 @@ const DAY = 864e5;
 const now = () => new Date().toISOString();
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const future = (iso) => !!iso && Date.parse(iso) > Date.now();
+const byKey = (rows, prefix) => new Map(rows.map((r) => [r.key.slice(prefix.length), r.value]));
+const newestFirst = (a, b) => (String(a.at || '') < String(b.at || '') ? 1 : -1);
 
 async function readJson(req) {
   if (+(req.headers.get('content-length') || 0) > 32_000) return null;
@@ -279,6 +287,200 @@ export default async (req, context) => {
     await s.setJSON(key, r);
     await log(me, `feature-request-${body.action}`, { kind: r.kind, user: r.username, guildName: r.guildName, months: r.months });
     return json({ ok: true });
+  }
+
+  /* ---------------- all vouches (admin) ---------------- */
+  if (action === 'all-vouches' && req.method === 'GET') {
+    const denied = need('admin'); if (denied) return denied;
+    const [recs, rejectedRows, userRows, contentRows, log] = await Promise.all([s.list('vouches/', { limit: 20000 }), s.list('vouchrejected/', { limit: 20000 }),
+      s.list('users/', { limit: 20000 }), s.list('content/', { limit: 20000 }), s.list('reviewlog/', { limit: 5000 })]);
+    const users = byKey(userRows, 'users/'), contents = byKey(contentRows, 'content/');
+    const who = (id) => { const u = users.get(id); return u ? { handle: u.handle || null, name: contents.get(id)?.displayName || u.globalName || u.discordUsername || null } : {}; };
+    const approved = [];
+    for (const { key, value } of recs) {
+      const targetId = key.slice('vouches/'.length), t = who(targetId);
+      for (const v of value?.approved || []) approved.push({ ...v, status: 'approved', targetId, targetHandle: t.handle || null, targetName: t.name || null, at: v.date });
+    }
+    const rejected = rejectedRows.map(({ value: r }) => ({ ...r, targetHandle: who(r.targetId).handle || r.targetHandle, targetName: who(r.targetId).name || r.targetName }));
+    // Rejections from before full records were kept: only the log line is left.
+    const known = new Set(rejected.map((r) => `queue/vouch/${r.id}`));
+    const legacy = log.map((r) => r.value).filter((e) => e.kind === 'vouch' && e.decision === 'reject' && !e.kept && !known.has(e.key))
+      .map((e) => ({ id: String(e.key).split('/').pop(), status: 'rejected', legacy: true, title: e.title, note: e.note || null, staffId: e.staffId, at: e.at,
+        targetId: e.ownerId, targetHandle: who(e.ownerId).handle || null, authorId: e.authorId }));
+    return json({ approved: approved.sort(newestFirst), rejected: [...rejected, ...legacy].sort(newestFirst) });
+  }
+  if (action === 'vouch-action' && req.method === 'POST') {
+    const denied = need('admin'); if (denied) return denied;
+    const targetId = String(body.targetId || '').replace(/\D/g, ''), vouchId = String(body.vouchId || '');
+    if (!/^[a-z0-9]{4,40}$/i.test(vouchId)) return fail(400, 'Unknown vouch.');
+    const note = clip(body.note, 300);
+    const target = targetId ? await s.get(`users/${targetId}`, { type: 'json' }) : null;
+    const handle = target?.handle || null;
+    if (body.action === 'remove') {
+      const rec = await s.get(`vouches/${targetId}`, { type: 'json' });
+      const v = (rec?.approved || []).find((x) => x.id === vouchId);
+      if (!v) return fail(404, 'That vouch is already gone.');
+      rec.approved = rec.approved.filter((x) => x.id !== vouchId);
+      await s.setJSON(`vouches/${targetId}`, rec);
+      if (v.authorId) await s.delete(`vouchedby/${targetId}:${v.authorId}`);
+      await s.setJSON(`vouchrejected/${vouchId}`, { ...v, status: 'removed', targetId, targetHandle: handle, note: note || null, staffId: me, at: now() });
+      await notify(targetId, { kind: 'vouch_removed', title: `A vouch from ${v.author || 'someone'} was removed from your card`, text: note || 'It broke our vouch rules.', link: '/edit/#vouches' });
+      if (v.authorId) await notify(v.authorId, { kind: 'vouch_removed', title: `Your vouch for ${handle ? '@' + handle : 'a card'} was removed`, text: note || 'It broke our vouch rules.' });
+      await emit('vouch_removed', { targetId, targetHandle: handle, authorId: v.authorId || null, staffId: me, note: note || null });
+      await log(me, 'remove-vouch', { targetHandle: handle, author: v.author, note });
+      return json({ ok: true });
+    }
+    const key = `vouchrejected/${vouchId}`;
+    const r = await s.get(key, { type: 'json' });
+    if (!r) return fail(404, 'That record is gone (older rejections only kept a log line).');
+    if (body.action === 'restore') {
+      const rec = (await s.get(`vouches/${r.targetId}`, { type: 'json' })) || { approved: [] };
+      rec.approved = (rec.approved || []).filter((x) => x.id !== r.id);
+      rec.approved.unshift({ id: r.id, author: r.author, authorId: r.authorId || null, authorHandle: r.authorHandle || null, authorUsername: r.authorUsername || null,
+        authorAvatar: r.authorAvatar || null, rating: r.rating, text: r.text, date: r.date });
+      await s.setJSON(`vouches/${r.targetId}`, rec);
+      if (r.authorId) await s.setJSON(`vouchedby/${r.targetId}:${r.authorId}`, { at: now(), from: 'restored' });
+      await s.delete(key);
+      await notify(r.targetId, { kind: 'vouch_received', title: `${r.author || 'Someone'} vouched for you (${r.rating}★)`, text: r.text, link: '/edit/#vouches' });
+      if (r.authorId) await notify(r.authorId, { kind: 'vouch_approved', title: `Your vouch for ${r.targetHandle ? '@' + r.targetHandle : 'a card'} was approved after all`, text: 'It now shows on their card.' });
+      await log(me, 'restore-vouch', { targetHandle: r.targetHandle, author: r.author, note });
+      return json({ ok: true });
+    }
+    if (body.action === 'delete') {
+      await s.delete(key);
+      if (r.authorId) await s.delete(`vouchedby/${r.targetId}:${r.authorId}`); // they may vouch for this card again
+      await log(me, 'delete-vouch-record', { targetHandle: r.targetHandle, author: r.author, note });
+      return json({ ok: true });
+    }
+    return fail(400, 'Unknown action.');
+  }
+
+  /* ---------------- accounts (admin) ---------------- */
+  if (action === 'accounts' && req.method === 'GET') {
+    const denied = need('admin'); if (denied) return denied;
+    const [userRows, contentRows, verRows, vouchRows, reportRows, featRows] = await Promise.all(['users/', 'content/', 'verification/', 'vouches/', 'reports/', 'featured/staff/']
+      .map((prefix) => s.list(prefix, { limit: 20000 })));
+    const contents = byKey(contentRows, 'content/'), vers = byKey(verRows, 'verification/'), vouchRecs = byKey(vouchRows, 'vouches/'), feat = byKey(featRows, 'featured/staff/');
+    const openReports = new Map();
+    for (const { value: r } of reportRows) if (r?.status === 'open') openReports.set(r.targetId, (openReports.get(r.targetId) || 0) + 1);
+    const origin = siteConfig(req).origin;
+    const accounts = userRows.map(({ key, value: u }) => {
+      const id = key.slice('users/'.length), c = contents.get(id), states = vers.get(id)?.roles || {}, roles = c?.roles || [];
+      return { id, handle: u.handle || null, name: c?.displayName || u.globalName || u.discordUsername || id, username: u.discordUsername || null,
+        avatar: avatarUrl(u, c, origin), status: u.status === 'published' ? 'published' : 'draft', suspended: !!u.suspended, createdAt: u.createdAt || null,
+        roles: roles.length, verified: roles.filter((r) => states[r.id] === 'verified').length, inReview: roles.filter((r) => states[r.id] === 'in_review').length,
+        vouches: (vouchRecs.get(id)?.approved || []).length, reports: openReports.get(id) || 0, featured: future(feat.get(id)?.until) };
+    }).sort((a, b) => (String(a.createdAt || '') < String(b.createdAt || '') ? 1 : -1));
+    return json({ accounts });
+  }
+  if (action === 'account' && req.method === 'GET') {
+    const denied = need('admin'); if (denied) return denied;
+    const id = String(searchParams.get('id') || '').replace(/\D/g, '');
+    const acc = id ? await loadAccount(id) : null;
+    if (!acc) return fail(404, 'No account with that ID.');
+    const [vouchRows, reportRows, listingRows, feat, rejectedRows] = await Promise.all([s.list('vouches/', { limit: 20000 }), s.list('reports/', { limit: 20000 }),
+      s.list('listings/', { limit: 5000 }), s.get(`featured/staff/${id}`, { type: 'json' }), s.list('vouchrejected/', { limit: 20000 })]);
+    const written = [];
+    for (const { key, value } of vouchRows) for (const v of value?.approved || []) if (v.authorId === id) written.push({ ...v, targetId: key.slice('vouches/'.length) });
+    for (const w of written) w.targetHandle = (await s.get(`users/${w.targetId}`, { type: 'json' }))?.handle || null;
+    const u = acc.user, c = acc.content, states = acc.verification.roles || {}, notes = acc.verification.notes || {};
+    return json({ account: {
+      id, handle: u.handle || null, name: c.displayName || u.globalName || u.discordUsername, username: u.discordUsername || null,
+      avatar: avatarUrl(u, c, siteConfig(req).origin), status: u.status === 'published' ? 'published' : 'draft', suspended: u.suspended || null,
+      createdAt: u.createdAt || null, updatedAt: u.updatedAt || null, url: u.handle && u.status === 'published' ? urlFor(u.handle, req) : null,
+      headline: c.headline || '', team: (await perms(id)).any,
+      roles: (c.roles || []).map((r) => ({ id: r.id, role: r.role, server: r.server, start: r.start, end: r.end, members: r.members || null, summary: r.summary || '',
+        state: states[r.id] || 'none', note: notes[r.id] || null })),
+      vouches: acc.vouches.approved || [],
+      rejectedAbout: rejectedRows.filter((r) => r.value?.targetId === id).length,
+      written,
+      reports: reportRows.map((r) => r.value).filter((r) => r?.targetId === id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 20),
+      listings: listingRows.map((r) => r.value).filter((l) => l?.ownerId === id).map((l) => ({ id: l.id, guildName: l.guildName, status: l.status })),
+      featuredUntil: future(feat?.until) ? feat.until : null,
+    } });
+  }
+  if (action === 'account-action' && req.method === 'POST') {
+    const denied = need('admin'); if (denied) return denied;
+    const id = String(body.id || '').replace(/\D/g, '');
+    const acc = id ? await loadAccount(id) : null;
+    if (!acc) return fail(404, 'No account with that ID.');
+    const user = { ...acc.user }, note = clip(body.note ?? body.reason, 300), handle = user.handle || null;
+    const saveUser = () => s.setJSON(`users/${id}`, user);
+    switch (body.action) {
+      case 'suspend':
+      case 'unsuspend': {
+        const on = body.action === 'suspend';
+        if (on && id === me) return fail(409, "You can't suspend yourself.");
+        if (on) user.suspended = { at: now(), by: me, reason: note || null }; else delete user.suspended;
+        await saveUser();
+        await notify(id, on
+          ? { kind: 'suspended', title: 'Your card was hidden by the StaffCard team', text: note || 'It broke our rules. Open a ticket in our Discord to appeal.' }
+          : { kind: 'unsuspended', title: 'Your card is visible again', text: 'The StaffCard team restored it.', link: handle ? `/u/${handle}` : null });
+        await log(me, body.action, { targetHandle: handle, targetId: id, reason: note });
+        return json({ ok: true });
+      }
+      case 'unpublish': {
+        if (user.status !== 'published') return fail(409, 'That card is not published.');
+        user.status = 'draft';
+        await saveUser();
+        await notify(id, { kind: 'unpublished', title: 'Your card was unpublished by the StaffCard team', text: note || 'Fix it in the editor and publish it again.', link: '/edit/' });
+        await log(me, 'unpublish', { targetHandle: handle, targetId: id, note });
+        return json({ ok: true });
+      }
+      case 'release-handle': {
+        if (!handle) return fail(409, 'This account has no handle.');
+        await s.delete(`handles/${handle}`);
+        user.handle = null; user.status = 'draft';
+        await saveUser();
+        await notify(id, { kind: 'handle_released', title: `Your handle @${handle} was taken back by the StaffCard team`, text: note || 'Pick a new handle in the editor to publish your card again.', link: '/edit/' });
+        await log(me, 'release-handle', { targetHandle: handle, targetId: id, note });
+        return json({ ok: true });
+      }
+      case 'role': {
+        const v = { roles: {}, sigs: {}, notes: {}, ...acc.verification };
+        v.notes = { ...(v.notes || {}) };
+        const role = (acc.content.roles || []).find((r) => r.id === body.roleId);
+        if (!role || !(role.id in (v.roles || {}))) return fail(404, 'That role is gone.');
+        if (!['verified', 'rejected', 'in_review'].includes(body.state)) return fail(400, 'Unknown state.');
+        v.roles = { ...v.roles, [role.id]: body.state };
+        if (note) v.notes[role.id] = note; else delete v.notes[role.id];
+        await s.setJSON(`verification/${id}`, v);
+        const qk = `queue/role/${id}:${role.id}`;
+        if (body.state === 'in_review') {
+          await s.setJSON(qk, { kind: 'role', ownerId: id, roleId: role.id, handle, displayName: acc.content.displayName, server: role.server, role: role.role,
+            start: role.start, end: role.end, members: role.members, summary: role.summary, submittedAt: now() });
+        } else {
+          await s.delete(qk);
+          await notify(id, body.state === 'verified'
+            ? { kind: 'role_verified', title: `${role.role} at ${role.server} is verified`, text: 'It now shows a verified tick on your card.', link: '/edit/#history' }
+            : { kind: 'role_rejected', title: `${role.role} at ${role.server} is no longer verified`, text: note || 'Check the role details and save it again to resubmit.', link: '/edit/#history' });
+        }
+        await log(me, `role-${body.state}`, { targetHandle: handle, targetId: id, role: `${role.role} at ${role.server}`, note });
+        return json({ ok: true });
+      }
+      case 'feature':
+      case 'unfeature': {
+        const key = `featured/staff/${id}`;
+        if (body.action === 'unfeature') { await s.delete(key); await log(me, 'unfeature-staff', { targetHandle: handle }); return json({ ok: true }); }
+        if (user.status !== 'published') return fail(409, 'That card is not published.');
+        const prev = await s.get(key, { type: 'json' });
+        const days = Math.min(400, Math.max(1, Math.round(+body.days || 30)));
+        const until = new Date(Math.max(Date.now(), Date.parse(prev?.until) || 0) + days * DAY).toISOString();
+        await s.setJSON(key, { until, by: me, at: now() });
+        await notify(id, { kind: 'featured', title: 'Your card is featured on Explore', text: `Until ${until.slice(0, 10)}.`, link: '/explore/' });
+        await log(me, 'feature-staff', { targetHandle: handle, days });
+        return json({ ok: true, until });
+      }
+      case 'delete': {
+        if (id === me) return fail(409, "You can't delete your own account from here. Use Settings in the editor.");
+        if (String(body.confirm || '').trim().replace(/^@/, '').toLowerCase() !== (handle || id)) return fail(422, `Type ${handle ? '@' + handle : 'the account ID'} to confirm.`);
+        await deleteAccount(id, acc);
+        await log(me, 'delete-account', { targetHandle: handle, targetId: id, note });
+        return json({ ok: true });
+      }
+      default:
+        return fail(400, 'Unknown action.');
+    }
   }
 
   /* ---------------- history (admin) ---------------- */
