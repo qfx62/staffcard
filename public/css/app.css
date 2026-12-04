@@ -1402,3 +1402,4 @@ body.dash-page{background:radial-gradient(70% 50% at 70% -10%,rgba(109,61,245,.1
   .vx[open],.vx-row label.pop,.vx-done,.vx form.sent::after{animation:none}
   .vx-check svg{animation:none;stroke-dashoffset:0}
 }
+.vx-body[hidden],.vx-done[hidden],.vx-cancel[hidden]{display:none}
