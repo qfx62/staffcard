@@ -11,14 +11,22 @@ from ..api import api
 from ..card_image import card_image
 from ..media import decorated_avatar, fix_avatars
 from ..render import card_view, missing_view
-from ..ui import Card, hex_color, link_button, respond
+from ..ui import Card, hex_color, link_button, respond, safe
 from ..vouching import VouchButton
 
 
+def possessive(name: str) -> str:
+    return f"{name}'" if name.lower().endswith("s") else f"{name}'s"
+
+
 def picture_view(card: dict, *, vouch_button: bool) -> Card:
-    """/card as a picture of the card with "Open card" (and "Vouch") underneath."""
+    """/card: the profile picture as thumbnail next to "<name>'s StaffCard", the stats picture below,
+    then "Open card" (and "Vouch")."""
     view = Card(color=hex_color(card["theme"]["via"]))
-    alt = f"StaffCard of {card['displayName']} (@{card['handle']}): {card['verifiedRoles']} verified roles, {card['vouches']['count']} vouches"
+    name = safe(card["displayName"], 60) or f"@{card['handle']}"
+    sub = f"@{card['handle']}"  # the headline is in the picture
+    view.section(f"## {possessive(name)} StaffCard\n-# {sub}", thumbnail=card["avatarUrl"])
+    alt = f"{card['displayName']}: {card['verifiedRoles']} verified roles, {card['vouches']['count']} vouches"
     view.container.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem("attachment://staffcard.png", description=alt[:1000])))
     return view.row(link_button("Open card", card["url"], "🪪"), VouchButton(int(card["discordId"])) if vouch_button else None)
 
@@ -38,13 +46,13 @@ async def show_card(interaction: discord.Interaction, user: discord.abc.User | N
         await respond(interaction, missing_view(is_self=is_self, name=name, draft=bool(card.get("found"))), ephemeral=ephemeral)
         return
     await fix_avatars(card)
-    if picture:  # the drawn card; if it can't be drawn, the text card below is sent instead
+    pic = await decorated_avatar(card)  # their avatar decoration, if they picked one
+    if picture:  # the stats picture; if it can't be drawn, the text card below is sent instead
         png = await card_image(card)
         if png:
-            await respond(interaction, picture_view(card, vouch_button=not is_self), ephemeral=ephemeral,
-                          files=[discord.File(io.BytesIO(png), filename="staffcard.png")])
+            files = [discord.File(io.BytesIO(png), filename="staffcard.png"), *([pic] if pic else [])]
+            await respond(interaction, picture_view(card, vouch_button=not is_self), ephemeral=ephemeral, files=files)
             return
-    pic = await decorated_avatar(card)
     await respond(interaction, card_view(card, compact=compact, vouch_button=not is_self), ephemeral=ephemeral, files=[pic] if pic else [])
 
 

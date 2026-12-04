@@ -19,7 +19,7 @@ from staffcard.cogs.cards import picture_view  # noqa: E402
 
 CARD = {
     "found": True, "published": True, "discordId": "123456789012345678", "handle": "nova", "displayName": "Nova",
-    "mainRole": "Head Moderator", "availability": {"key": "open", "label": "Open to roles"}, "avatarUrl": "",
+    "mainRole": "Head Moderator", "availability": {"key": "open", "label": "Open to roles"}, "avatarUrl": "https://cdn.discordapp.com/embed/avatars/1.png",
     "url": "https://nova.staffcard.me/", "theme": {"from": "#c9b8ff", "via": "#7c4dff", "to": "#2a1673"},
     "verifiedRoles": 2, "specialties": ["Moderation", "Events"], "vouches": {"count": 9},
 }
@@ -34,7 +34,7 @@ def _avatar_png() -> bytes:
 def _check_png(data: bytes) -> Image.Image:
     img = Image.open(io.BytesIO(data))
     assert img.format == "PNG" and img.mode == "RGBA"
-    assert img.width == ci.W and 450 < img.height < 800
+    assert img.width == ci.W and 350 < img.height < 700
     assert img.getpixel((0, 0))[3] == 0, "rounded corners stay see-through"
     return img
 
@@ -52,6 +52,12 @@ def test_edge_cases_draw():
         _check_png(ci.render_card_png(card, avatar))
 
 
+def test_experience_and_possessive():
+    from staffcard.cogs.cards import possessive
+    assert [ci.experience(m) for m in (0, 5, 12, 18, 40)] == ["", "5 mo", "1 yr", "1.5 yrs", "3.5 yrs"]
+    assert possessive("Nova") == "Nova's" and possessive("James") == "James'"
+
+
 def test_text_cleanup():
     assert ci.clean_text("! _Spo̸o̴ᴋʏᴢ_ !") == "! _Spookyz_ !"
     assert ci.clean_text("🔥 Nova 🔥") == "Nova"
@@ -63,7 +69,7 @@ def test_text_cleanup():
 def test_renders_are_reused_until_the_card_changes():
     calls = []
     real = ci.render_card_png
-    ci.render_card_png = lambda card, avatar: calls.append(1) or real(card, avatar)
+    ci.render_card_png = lambda card, *a: calls.append(1) or real(card)
     ci._renders.clear()
     try:
         a = asyncio.run(ci.card_image(CARD))
@@ -77,7 +83,7 @@ def test_renders_are_reused_until_the_card_changes():
 
 def test_a_failed_render_returns_none():
     real = ci.render_card_png
-    ci.render_card_png = lambda card, avatar: (_ for _ in ()).throw(OSError("font missing"))
+    ci.render_card_png = lambda card, *a: (_ for _ in ()).throw(OSError("font missing"))
     ci._renders.clear()
     try:
         assert asyncio.run(ci.card_image({**CARD, "handle": "broken"})) is None
@@ -89,8 +95,10 @@ def test_picture_view_is_valid():
     for vouch in (True, False):
         comps = picture_view(dict(CARD), vouch_button=vouch).to_components()
         inner = comps[0]["components"]
-        assert inner[0]["type"] == 12 and inner[0]["items"][0]["media"]["url"] == "attachment://staffcard.png"
-        buttons = inner[1]["components"]
+        assert inner[0]["type"] == 9 and inner[0]["accessory"]["media"]["url"] == CARD["avatarUrl"]
+        assert inner[0]["components"][0]["content"].startswith("## Nova's StaffCard")
+        assert inner[1]["type"] == 12 and inner[1]["items"][0]["media"]["url"] == "attachment://staffcard.png"
+        buttons = inner[2]["components"]
         assert buttons[0]["url"] == CARD["url"] and len(buttons) == (2 if vouch else 1)
 
 
