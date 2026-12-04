@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/app.css?v=25">
-<link rel="stylesheet" href="/css/explore.css?v=1">
+<link rel="stylesheet" href="/css/explore.css?v=2">
 </head>
 <body class="xp-page">
 <nav class="nav">
@@ -68,9 +68,9 @@
       <h2 id="plansTitle">Be the first thing people see.</h2>
       <p class="xp-plans-lede">Spotlight puts your server or your card above every other result on Explore, in a gold frame.</p>
       <ol class="xp-steps">
-        <li><b>Send a request</b><span>Pick what to feature and for how long. Nothing is charged on this page.</span></li>
-        <li><b>We message you on Discord</b><span>The StaffCard team sends you the payment details in a ticket.</span></li>
-        <li><b>Live within 24 hours of payment</b><span>We switch it on and you get a notification on your dashboard.</span></li>
+        <li><b>Join the StaffCard Discord</b><span>Use the button on this page to join our server.</span></li>
+        <li><b>Open a ticket</b><span>Tell us what you want to feature (your server or your card) and for how long. We talk through the details with you there.</span></li>
+        <li><b>We switch it on</b><span>Once everything is agreed, our team turns it on and you get a notification on your dashboard.</span></li>
       </ol>
       <div class="xp-faq">
         <details><summary>Is this a subscription?</summary><p>No. You pay once for the months you pick, and it doesn't renew by itself. Send another request to add more time on top.</p></details>
@@ -80,9 +80,9 @@
       </div>
     </div>
 
-    <form class="xp-order" id="order" novalidate>
+    <div class="xp-order" id="order">
       <div class="xp-order-top">
-        <span class="xp-order-tag">Spotlight order</span>
+        <span class="xp-order-tag">Spotlight</span>
         <div class="xp-seg" role="radiogroup" aria-label="What to feature">
           <label><input type="radio" name="kind" value="server" checked><span>Server</span></label>
           <label><input type="radio" name="kind" value="staff"><span>Staff card</span></label>
@@ -90,27 +90,15 @@
       </div>
       <div class="xp-price"><b id="oPrice">–</b><span>per month</span></div>
       <ul class="xp-perks" id="oPerks"></ul>
-      <fieldset class="xp-seg xp-months"><legend>Duration</legend>
-        <label><input type="radio" name="months" value="1" checked><span>1 mo</span></label>
-        <label><input type="radio" name="months" value="3"><span>3 mo</span></label>
-        <label><input type="radio" name="months" value="6"><span>6 mo</span></label>
-        <label><input type="radio" name="months" value="12"><span>12 mo</span></label>
-      </fieldset>
-      <label class="field" id="oServerField"><span>Which server</span><select class="select" name="guildId" id="oServer"></select></label>
-      <p class="xp-order-msg" id="oNeed" hidden></p>
-      <label class="field"><span>Note for the team <small>optional</small></span><textarea class="textarea" name="note" maxlength="400" rows="2" placeholder="E.g. the best time to reach you"></textarea></label>
-      <dl class="xp-total">
-        <div><dt>Plan</dt><dd id="oPlan">Server Spotlight</dd></div>
-        <div><dt>Duration</dt><dd id="oMonths">1 month</dd></div>
-        <div class="sum"><dt>Total, paid once</dt><dd id="oTotal">–</dd></div>
-      </dl>
-      <p class="alert" id="oErr" hidden></p>
-      <button type="submit" class="btn xp-buy" id="oSend">Request Spotlight</button>
-      <p class="xp-fine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>No card details are entered on this site. Payment is arranged by the StaffCard team on Discord.</p>
-    </form>
+      <p class="xp-order-msg xp-ticket">Want to be featured? Join our Discord and <b>open a ticket</b>. Our team will go through it with you there.</p>
+      <a class="btn xp-buy" href="https://discord.gg/qXt3md6RNm" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18"><path fill="currentColor" d="M19.3 5.3A16.5 16.5 0 0 0 15.2 4l-.5 1a15.3 15.3 0 0 0-5.4 0L8.8 4a16.4 16.4 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.8 16.7a16.6 16.6 0 0 0 5 2.5l1.1-1.7a10.7 10.7 0 0 1-1.7-.8l.4-.3a11.8 11.8 0 0 0 10.8 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.5 16.5 0 0 0 5-2.5c.5-4.3-.8-8.1-2.9-11.4ZM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>
+        Open a ticket on Discord</a>
+      <p class="xp-fine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Nothing is bought on this site. Everything is arranged with the StaffCard team in a ticket.</p>
+    </div>
   </section>
 </main>
 <footer class="app-foot">Listings are checked by the StaffCard team before they go live. <a href="/">What is StaffCard?</a> · <a href="/terms/">Terms</a></footer>
-<script type="module" src="/js/explore.mjs?v=2"></script>
+<script type="module" src="/js/explore.mjs?v=3"></script>
 </body>
 </html>

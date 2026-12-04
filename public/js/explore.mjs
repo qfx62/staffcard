@@ -155,60 +155,21 @@ async function show(next) {
   filters(); renderSpot(); render(); stats(); order.sync(tab === 'servers' ? 'server' : 'staff');
 }
 
-/* ---------- Spotlight order form ---------- */
+/* ---------- Spotlight box: prices and perks; featuring is arranged in a Discord ticket ---------- */
 const order = (() => {
-  const f = $('order');
-  const price = (kind) => parseFloat(String(plans?.[kind]?.price || '0').replace(/[^\d.,]/g, '').replace(',', '.')) || 0;
-  const cur = (kind) => String(plans?.[kind]?.price || '€').replace(/[\d.,\s]/g, '') || '€';
-  const fmt = (kind, v) => `${cur(kind)}${v.toFixed(2)}`;
-  let kind = 'server';
+  const box = $('order');
+  const pick = () => box.querySelector('input[name="kind"]:checked')?.value || 'server';
   function update() {
     if (!plans) return;
-    kind = f.kind.value;
-    const months = +f.months.value;
+    const kind = pick();
     $('oPrice').textContent = plans[kind].price;
     $('oPerks').innerHTML = plans[kind].perks.map((p) => `<li>${esc(p)}</li>`).join('');
-    $('oPlan').textContent = kind === 'server' ? 'Server Spotlight' : 'Staff card Spotlight';
-    $('oMonths').textContent = `${months} month${months > 1 ? 's' : ''}`;
-    $('oTotal').textContent = fmt(kind, price(kind) * months);
-    const live = (mine?.listings || []).filter((l) => l.status === 'live');
-    $('oServerField').hidden = kind !== 'server' || !live.length;
-    $('oServer').innerHTML = live.map((l) => `<option value="${esc(l.id)}">${esc(l.guildName)}</option>`).join('');
-    const need = $('oNeed'), send = $('oSend');
-    need.hidden = true; send.disabled = false;
-    if (!mine?.signedIn) { send.textContent = 'Sign in with Discord to continue'; return; }
-    send.textContent = 'Request Spotlight';
-    if (kind === 'server' && !live.length) {
-      need.hidden = false; send.disabled = true;
-      need.innerHTML = (mine.listings || []).some((l) => l.status === 'pending')
-        ? 'Your listing is still being reviewed. Once it is approved you can feature it here.'
-        : 'List your server first. Once our team approves it, you can feature it. <a href="/explore/apply/">List your server →</a>';
-    } else if (kind === 'staff' && !mine.card?.published) {
-      need.hidden = false; send.disabled = true;
-      need.innerHTML = 'Publish your StaffCard first. <a href="/edit/">Open your dashboard →</a>';
-    } else if (kind === 'staff' && mine.card?.featuredUntil) {
-      need.hidden = false;
-      need.textContent = `Your card is in the Spotlight until ${new Date(mine.card.featuredUntil).toLocaleDateString()}. A new request adds time on top.`;
-    }
   }
-  f.addEventListener('change', update);
-  f.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!mine?.signedIn) { location.href = `/api/auth/login?next=${encodeURIComponent('/explore/')}`; return; }
-    const send = $('oSend'), err = $('oErr');
-    err.hidden = true; send.classList.add('busy');
-    try {
-      const r = await fetch('/api/explore/feature-request', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ kind, guildId: f.guildId.value, months: +f.months.value, note: f.note.value }) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
-      f.innerHTML = `<div class="xp-done"><i aria-hidden="true">★</i><b>Request sent</b><p>The StaffCard team will message you on Discord with the payment details. You'll get a notification when your Spotlight is live.</p></div>`;
-    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
-    finally { send.classList.remove('busy'); }
-  });
-  return { sync(k) { if (f.kind && !f.dataset.touched) f.kind.value = k; update(); }, touch() { f.dataset.touched = '1'; } };
+  box.addEventListener('change', (e) => { if (e.target.name === 'kind') { box.dataset.touched = '1'; update(); } });
+  return {
+    sync(k) { if (!box.dataset.touched) { const r = box.querySelector(`input[name="kind"][value="${k}"]`); if (r) r.checked = true; } update(); },
+  };
 })();
-$('order').addEventListener('change', (e) => { if (e.target.name === 'kind') order.touch(); });
 
 /* ---------- wiring ---------- */
 document.querySelector('.xp-switch').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b && b.dataset.tab !== tab) show(b.dataset.tab); });

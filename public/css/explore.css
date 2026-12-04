@@ -196,3 +196,5 @@ a.xc{color:inherit}
 .xp-months{display:flex;flex-wrap:wrap;gap:6px}
 .xp-months legend{display:block;width:100%;float:none;padding:0;margin-bottom:8px}
 .xp-months label{flex:1 1 0}
+.xp-buy{display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
+.xp-ticket b{color:#fff}
