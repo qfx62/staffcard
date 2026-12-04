@@ -12,52 +12,105 @@
 <meta property="og:image" content="https://staffcard.pages.dev/og.png">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/app.css?v=22">
+<link rel="stylesheet" href="/css/explore.css?v=1">
 </head>
-<body>
+<body class="xp-page">
 <nav class="nav">
   <a class="brand" href="/"><img class="brand-mark" src="/logo.png" alt="" width="30" height="30"><b>Staff<span>Card</span></b></a>
-  <div class="nav-right" id="navRight"><a class="btn btn-ghost btn-sm" href="/signup">Create your card</a></div>
+  <div class="nav-right" id="navRight"><a class="btn btn-ghost btn-sm xp-nav-spot" href="#spotlight-plans">Spotlight</a><a class="btn btn-ghost btn-sm" href="/signup">Create your card</a></div>
 </nav>
-<main class="ex-main">
-  <header class="ex-hero">
-    <h1>Find your next <em id="heroWord">team</em></h1>
-    <p id="heroSub">Servers looking for staff, and staff with verified roles and real vouches.</p>
-    <div class="ex-tabs" role="tablist" aria-label="What to explore">
-      <button type="button" role="tab" id="tabServers" data-tab="servers" aria-selected="true" aria-controls="panel">Servers hiring</button>
-      <button type="button" role="tab" id="tabStaff" data-tab="staff" aria-selected="false" aria-controls="panel">Staff</button>
+
+<main class="xp">
+  <!-- ===== hero: split ===== -->
+  <header class="xp-hero">
+    <div class="xp-hero-main">
+      <p class="xp-kicker"><i class="xp-live" aria-hidden="true"></i><span>Live directory</span></p>
+      <h1>Hire staff you can <s>trust</s> check.</h1>
+      <p class="xp-lede">Servers post what they need. Staff show roles our team verified and vouches from real people. No screenshots, no guessing.</p>
+      <div class="xp-switch" role="tablist" aria-label="What to explore">
+        <button type="button" role="tab" data-tab="servers" aria-selected="true" aria-controls="results"><b>Servers hiring</b><small id="countServers">–</small></button>
+        <button type="button" role="tab" data-tab="staff" aria-selected="false" aria-controls="results"><b>Staff</b><small id="countStaff">–</small></button>
+      </div>
     </div>
+    <dl class="xp-ledger" aria-label="Directory in numbers">
+      <div><dt>Servers hiring</dt><dd id="statServers">–</dd></div>
+      <div><dt>Staff cards</dt><dd id="statStaff">–</dd></div>
+      <div><dt>Verified roles</dt><dd id="statVerified">–</dd></div>
+      <div><dt>Approved vouches</dt><dd id="statVouches">–</dd></div>
+    </dl>
   </header>
 
-  <section id="panel" role="tabpanel">
-    <div class="ex-mine" id="mine" hidden></div>
-    <div class="ex-bar">
-      <label class="ex-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
-        <span class="sr">Search</span><input id="q" type="search" placeholder="Search servers" autocomplete="off"></label>
-      <label><span class="sr">Sort</span><select class="select" id="sort"></select></label>
+  <!-- ===== spotlight ===== -->
+  <section class="xp-spot" aria-labelledby="spotTitle">
+    <div class="xp-head"><h2 id="spotTitle"><span class="xp-star" aria-hidden="true">★</span> Spotlight</h2><a href="#spotlight-plans" class="xp-link">Get your <span id="spotWhat">server</span> here →</a></div>
+    <div class="xp-spot-row" id="spot"></div>
+  </section>
+
+  <!-- ===== directory ===== -->
+  <section class="xp-dir" id="results" role="tabpanel" aria-label="Results">
+    <div class="xp-tools">
+      <label class="xp-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+        <span class="sr">Search</span><input id="q" type="search" placeholder="Search servers, positions…" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
+      <label class="xp-sort"><span>Sort</span><select id="sort"></select></label>
       <a class="btn btn-primary btn-sm" id="primaryAction" href="/explore/apply/">List your server</a>
     </div>
-    <div class="ex-filters" id="filters" aria-label="Filter"></div>
-    <div class="ex-grid" id="grid" aria-live="polite"><div class="ex-empty"><b>Loading…</b></div></div>
-    <aside class="ex-promo" id="promo" hidden></aside>
+    <div class="xp-filters" id="filters" aria-label="Filter"></div>
+    <div class="ex-mine" id="mine" hidden></div>
+    <p class="xp-count" id="resultCount" role="status"></p>
+    <div class="xp-grid" id="grid" aria-live="polite"></div>
+  </section>
+
+  <!-- ===== spotlight plans ===== -->
+  <section class="xp-plans" id="spotlight-plans" aria-labelledby="plansTitle">
+    <div class="xp-plans-copy">
+      <h2 id="plansTitle">Be the first thing people see.</h2>
+      <p class="xp-plans-lede">Spotlight puts your server or your card above every other result on Explore, in a gold frame.</p>
+      <ol class="xp-steps">
+        <li><b>Send a request</b><span>Pick what to feature and for how long. Nothing is charged on this page.</span></li>
+        <li><b>We message you on Discord</b><span>The StaffCard team sends you the payment details in a ticket.</span></li>
+        <li><b>Live within 24 hours of payment</b><span>We switch it on and you get a notification on your dashboard.</span></li>
+      </ol>
+      <div class="xp-faq">
+        <details><summary>Is this a subscription?</summary><p>No. You pay once for the months you pick, and it doesn't renew by itself. Send another request to add more time on top.</p></details>
+        <details><summary>What can be featured?</summary><p>A server listing our team has already approved, or your published StaffCard.</p></details>
+        <details><summary>What if a featured listing breaks the rules?</summary><p>Featured listings follow the same rules as every other listing. If one is removed, its Spotlight ends too.</p></details>
+        <details><summary>Does paying change reviews or verification?</summary><p>Never. Verified roles, vouches and reviews work the same for everyone. Spotlight only changes where you show up.</p></details>
+      </div>
+    </div>
+
+    <form class="xp-order" id="order" novalidate>
+      <div class="xp-order-top">
+        <span class="xp-order-tag">Spotlight order</span>
+        <div class="xp-seg" role="radiogroup" aria-label="What to feature">
+          <label><input type="radio" name="kind" value="server" checked><span>Server</span></label>
+          <label><input type="radio" name="kind" value="staff"><span>Staff card</span></label>
+        </div>
+      </div>
+      <div class="xp-price"><b id="oPrice">–</b><span>per month</span></div>
+      <ul class="xp-perks" id="oPerks"></ul>
+      <fieldset class="xp-seg xp-months"><legend>Duration</legend>
+        <label><input type="radio" name="months" value="1" checked><span>1 mo</span></label>
+        <label><input type="radio" name="months" value="3"><span>3 mo</span></label>
+        <label><input type="radio" name="months" value="6"><span>6 mo</span></label>
+        <label><input type="radio" name="months" value="12"><span>12 mo</span></label>
+      </fieldset>
+      <label class="field" id="oServerField"><span>Which server</span><select class="select" name="guildId" id="oServer"></select></label>
+      <p class="xp-order-msg" id="oNeed" hidden></p>
+      <label class="field"><span>Note for the team <small>optional</small></span><textarea class="textarea" name="note" maxlength="400" rows="2" placeholder="E.g. the best time to reach you"></textarea></label>
+      <dl class="xp-total">
+        <div><dt>Plan</dt><dd id="oPlan">Server Spotlight</dd></div>
+        <div><dt>Duration</dt><dd id="oMonths">1 month</dd></div>
+        <div class="sum"><dt>Total, paid once</dt><dd id="oTotal">–</dd></div>
+      </dl>
+      <p class="alert" id="oErr" hidden></p>
+      <button type="submit" class="btn xp-buy" id="oSend">Request Spotlight</button>
+      <p class="xp-fine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>No card details are entered on this site. Payment is arranged by the StaffCard team on Discord.</p>
+    </form>
   </section>
 </main>
-<footer class="app-foot">Listings are checked by the StaffCard team before they go live. <a href="/">What is StaffCard?</a></footer>
-
-<dialog class="vdlg" id="featDlg" aria-labelledby="ftTitle">
-  <form id="featForm" novalidate>
-    <h2 id="ftTitle">Get featured</h2>
-    <p class="vd-sub" id="ftSub"></p>
-    <label class="field" id="ftServerField"><span>Server</span><select class="select" name="guildId" id="ftServer"></select></label>
-    <label class="field"><span>How long</span><select class="select" name="months">
-      <option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></label>
-    <label class="field"><span>Anything we should know? <small>optional</small></span><textarea class="textarea" name="note" maxlength="400" style="min-height:80px"></textarea></label>
-    <p class="vd-sub" style="margin:0">After you send this, our team messages you on Discord about payment and switches it on.</p>
-    <p class="alert" id="ftErr" hidden></p>
-    <div class="vd-actions"><button type="button" class="btn btn-ghost" id="ftCancel">Cancel</button><button type="submit" class="btn ex-gold" id="ftSend">Send request</button></div>
-  </form>
-</dialog>
-<script type="module" src="/js/explore.mjs?v=1"></script>
+<footer class="app-foot">Listings are checked by the StaffCard team before they go live. <a href="/">What is StaffCard?</a> · <a href="/terms/">Terms</a></footer>
+<script type="module" src="/js/explore.mjs?v=2"></script>
 </body>
 </html>

@@ -20,8 +20,8 @@ export const LISTING_ROLES = ['Moderator', 'Admin', 'Helper', 'Support', 'Develo
 export const LANGUAGES = ['English', 'German', 'Spanish', 'French', 'Portuguese', 'Turkish', 'Arabic', 'Hindi', 'Russian', 'Other'];
 // Shown on the Explore page. Change the prices here.
 export const FEATURE_PLANS = {
-  server: { price: '€4.99', period: 'month', perks: ['Top of Explore, above every other server', 'Highlighted with a glowing frame', 'A "Featured" badge on your listing'] },
-  staff: { price: '€2.99', period: 'month', perks: ['Top of the staff list on Explore', 'Highlighted with a glowing frame', 'More servers see your card first'] },
+  server: { price: '€4.99', period: 'month', perks: ['Top of Explore, above every other server', 'Highlighted with a gold frame', 'A "Spotlight" badge on your listing'] },
+  staff: { price: '€2.99', period: 'month', perks: ['Top of the staff list on Explore', 'Highlighted with a gold frame', 'More servers see your card first'] },
 };
 const LISTING_DAYS = 30;
 const DAY = 864e5;
