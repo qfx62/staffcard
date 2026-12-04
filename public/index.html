@@ -75,7 +75,10 @@ html.planet-fallback .planet-canvas{visibility:hidden}
 
 /* HERO */
 .hero{min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(125% 62% at 50% -10%,rgba(5,4,15,.85) 0%,rgba(5,4,15,.3) 44%,transparent 68%)}
-.nav{width:100%;max-width:var(--maxw);margin:0 auto;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.nav{position:relative;z-index:20;width:100%;max-width:var(--maxw);margin:0 auto;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.nav-right{display:flex;align-items:center;gap:10px}
+.nav-explore{display:none}
+.showcase-btns{display:flex;flex-wrap:wrap;gap:12px}
 .brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
 .brand-mark{width:30px;height:30px;filter:drop-shadow(0 4px 14px rgba(124,77,255,.55))}
 .brand b{font-weight:800}
@@ -171,6 +174,8 @@ html.planet-fallback .planet-canvas{visibility:hidden}
 }
 @media (max-width:720px){
   .nav-links{display:none}
+  .nav-explore{display:inline-flex}
+  .nav-right .btn{padding:8px 14px;font-size:14px}
   .nav{padding:18px 20px}
   .section{padding:clamp(64px,16vw,110px) 20px}
 }
@@ -231,7 +236,7 @@ setTimeout(window.planetFallback, 6000);
         <a href="explore/">Explore</a>
         <a href="#cta">Get started</a>
       </div>
-      <a class="btn btn-ghost" href="signup/">Create your card</a>
+      <div class="nav-right"><a class="btn btn-ghost nav-explore" href="explore/">Explore</a><a class="btn btn-ghost" href="signup/">Create your card</a></div>
     </nav>
 
     <div class="hero-inner">
@@ -240,7 +245,7 @@ setTimeout(window.planetFallback, 6000);
       <p class="hero-sub" data-reveal style="--rd:180ms">One card with every role you've held and every vouch you've earned, all checked by our team. Paste one link into any application and let your history speak for itself.</p>
       <div class="hero-actions" data-reveal style="--rd:300ms">
         <a class="btn btn-primary" href="signup/">Create your card <svg class="ico arrow"><use href="#i-arrow"/></svg></a>
-        <a class="btn btn-outline" href="#servers">See an example</a>
+        <a class="btn btn-outline" href="explore/">Explore staff &amp; servers</a>
       </div>
     </div>
 
@@ -303,7 +308,10 @@ setTimeout(window.planetFallback, 6000);
         <span class="eyebrow" data-reveal>For server owners</span>
         <h2 data-reveal style="--rd:90ms">Know who you're hiring in ten seconds</h2>
         <p data-reveal style="--rd:180ms">Open one link and see every role, whether it's verified, and what people say about working with them. Hire on proof instead of promises, with no bot to install.</p>
-        <a class="btn btn-primary" href="#cta" data-reveal style="--rd:270ms">Hire with StaffCard <svg class="ico arrow"><use href="#i-arrow"/></svg></a>
+        <div class="showcase-btns" data-reveal style="--rd:270ms">
+          <a class="btn btn-primary" href="explore/apply/">List your server <svg class="ico arrow"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn-outline" href="explore/?tab=staff">Browse staff</a>
+        </div>
       </div>
 
       <div class="dashboard" data-reveal style="--rd:160ms" aria-label="Example StaffCard profile">
@@ -378,7 +386,7 @@ setTimeout(window.planetFallback, 6000);
         <p>The verified staff card for Discord. Your history, proven.</p>
       </div>
       <div class="footer-cols">
-        <div class="footer-col"><h4>Product</h4><a href="#features">Features</a><a href="#how">How it works</a><a href="#servers">For servers</a></div>
+        <div class="footer-col"><h4>Product</h4><a href="#features">Features</a><a href="#how">How it works</a><a href="#servers">For servers</a><a href="/explore/">Explore</a><a href="/explore/apply/">List your server</a></div>
         <div class="footer-col"><h4>Company</h4><a href="/about/">About</a><a href="/about/#team">Team</a><a href="/about/#contact">Contact</a></div>
         <div class="footer-col"><h4>Legal</h4><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/verification/">Verification policy</a></div>
       </div>
