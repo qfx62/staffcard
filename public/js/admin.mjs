@@ -6,8 +6,7 @@ import { esc, fmtMonth } from './shared.mjs?v=20';
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = {
-  roles: ['Roles', 'Confirm each staff role with its server before it gets a Verified badge.'],
-  vouches: ['Vouches', 'Approve vouches from real people who actually worked together.'],
+  queue: ['Review queue', 'Vouches and staff roles waiting for the team.'],
   'all-vouches': ['All vouches', 'Every approved, rejected and removed vouch. Admins only.'],
   accounts: ['Accounts', 'Everyone who has signed in to StaffCard. Admins only.'],
   reports: ['Reports', 'Cards people reported.'],
@@ -22,6 +21,7 @@ const REASONS = {
 
 const state = {
   perms: {}, view: null, queue: { roles: [], vouches: [] }, sel: null, checked: new Set(), notes: new Map(), busy: false,
+  tab: 'all', search: '', sort: 'oldest', mode: null, detailOpen: false, criteria: false,
   all: null, vTab: 'approved', open: null, accounts: null, aFilter: 'all', account: null,
   reports: null, rFilter: 'open', listings: null, lFilter: 'pending', spotlight: null, counts: {},
 };
@@ -89,173 +89,298 @@ const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.ta
 function setCount(name, n) {
   state.counts[name] = n;
   const b = document.querySelector(`[data-count="${name}"]`);
-  if (b) { b.textContent = n ? String(n) : ''; b.classList.toggle('hot', n > 0 && (name === 'roles' || name === 'vouches')); }
+  if (b) { b.textContent = n ? String(n) : ''; b.classList.toggle('hot', n > 0 && name === 'queue'); }
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('queue/')) { // links from the Discord bot: #queue/role/... or #queue/vouch/...
-    state.sel = h;
-    return show(h.startsWith('queue/role/') ? 'roles' : 'vouches');
+    state.sel = h; state.tab = 'all'; state.detailOpen = true;
+    return show('queue');
   }
+  if (h === 'roles' || h === 'vouches') { state.tab = h; return show('queue'); } // older links
   if (h.startsWith('account/')) { show('accounts', true); return openAccount(h.slice(8)); }
   closeDrawer(true);
   show(VIEWS[h] && allowed(h) ? h : defaultView());
 }
-const allowed = (v) => (v === 'roles' || v === 'vouches' ? state.perms.verify : state.perms.admin);
-const defaultView = () => (state.perms.verify ? 'roles' : 'accounts');
+const allowed = (v) => (v === 'queue' ? state.perms.verify : state.perms.admin);
+const defaultView = () => (state.perms.verify ? 'queue' : 'accounts');
 function go(view) { if (location.hash.slice(1) === view) route(); else location.hash = view; }
 
 function show(view, keepDrawer = false) {
   if (!allowed(view)) view = defaultView();
   state.view = view;
   if (!keepDrawer) closeDrawer(true);
-  const queue = view === 'roles' || view === 'vouches';
-  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== (queue ? 'view-queue' : `view-${view}`);
+  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== `view-${view}`;
   for (const b of document.querySelectorAll('#nav [data-view]')) {
     if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   $('title').textContent = VIEWS[view][0]; $('subtitle').textContent = VIEWS[view][1];
   document.title = `${VIEWS[view][0]} · StaffCard admin`;
   $('side').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false');
-  if (queue) { state.checked.clear(); renderQueue(); }
+  if (view === 'queue') { state.checked.clear(); renderQueue('in'); }
   else LOADERS[view]?.().catch(fail);
 }
 
-/* ---------------- review queues ---------------- */
-const items = () => (state.view === 'roles' ? state.queue.roles : state.queue.vouches);
+/* ---------------- review queue (inbox) ----------------
+   Left: the inbox (tabs, search, sort, rows). Right: the selected review and the decision bar.
+   A decision only shows its confirmation and moves on after the review API answers OK; if it fails, the item
+   and the note stay so the reviewer can try again. */
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = (ms) => new Promise((r) => setTimeout(r, reduced() ? 0 : ms));
+const CRITERIA = {
+  vouch: ['Describes real work they did together, not just "great staff".', 'Written by a real, active account (not an alt).',
+    'Not traded ("vouch for vouch"), paid, or posted in bulk.', 'No harassment, slurs, or content that breaks Discord rules.',
+    'We never edit a vouch: approve it as written or reject it.'],
+  role: ['Confirm the role with the server: owner or admin team, a public staff list, or proof the member sends.',
+    'Server, role and start date must match what the server says.', 'Member counts and dates should look plausible.',
+    'If you can\'t confirm it, reject with a note saying what\'s missing.'],
+};
+const isVouch = (it) => it.kind !== 'role';
+const when = (it) => it.submittedAt || it.createdAt || '';
+const flagsOf = (it) => (isVouch(it) ? it.context?.flags || [] : []);
+const allItems = () => [...state.queue.vouches, ...state.queue.roles];
+
+/** The rows the inbox shows: current tab, search, sort. */
+function items() {
+  const q = state.search.trim().toLowerCase().replace(/^@/, '');
+  const list = (state.tab === 'vouches' ? state.queue.vouches : state.tab === 'roles' ? state.queue.roles : allItems())
+    .filter((it) => !q || [it.authorName, it.authorHandle, it.authorUsername, it.targetName, it.targetHandle, it.text,
+      it.displayName, it.handle, it.server, it.role].some((x) => String(x || '').toLowerCase().includes(q)));
+  const byTime = (a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0);
+  if (state.sort === 'newest') return list.sort((a, b) => byTime(b, a));
+  if (state.sort === 'flagged') return list.sort((a, b) => flagsOf(b).length - flagsOf(a).length || byTime(a, b));
+  return list.sort(byTime);
+}
+const current = () => allItems().find((i) => i.key === state.sel) || null;
+
 async function loadQueue() {
   if (!state.perms.verify) return;
   const d = await api('queue');
-  const old = (a, b) => ((a.submittedAt || a.createdAt || '') < (b.submittedAt || b.createdAt || '') ? -1 : 1);
-  state.queue = { roles: d.roles.sort(old), vouches: d.vouches.sort(old) };
-  setCount('roles', d.roles.length); setCount('vouches', d.vouches.length);
-  if (state.view === 'roles' || state.view === 'vouches') renderQueue();
+  state.queue = { roles: d.roles, vouches: d.vouches };
+  updateCounts();
+  if (state.view === 'queue') renderQueue();
+}
+function updateCounts() {
+  const v = state.queue.vouches.length, r = state.queue.roles.length;
+  setCount('queue', v + r);
+  for (const [k, n] of [['all', v + r], ['vouches', v], ['roles', r]]) {
+    const b = document.querySelector(`[data-tabcount="${k}"]`); if (b) b.textContent = n;
+  }
 }
 
 function queueRow(it) {
-  const role = it.kind === 'role';
-  const lead = role ? mono(it.server) : avatar(it.authorAvatar, it.authorName);
-  const title = role ? `${esc(it.role)} · ${esc(it.server)}` : `${esc(it.authorName)} → ${esc(it.targetName || '@' + it.targetHandle)}`;
-  const sub = role ? `${esc(it.displayName || '')}${it.handle ? ` · @${esc(it.handle)}` : ''}` : `${stars(it.rating)} ${esc((it.text || '').slice(0, 80))}`;
-  const warn = !role && it.context?.flags?.length;
+  const flags = flagsOf(it).length;
+  const lead = isVouch(it) ? avatar(it.authorAvatar, it.authorName) : mono(it.server);
+  const who = isVouch(it)
+    ? `<b><span>${esc(it.authorName || 'Someone')}</span><i aria-hidden="true">→</i><span>${esc(it.targetName || '@' + (it.targetHandle || ''))}</span></b>`
+    : `<b><span>${esc(it.displayName || '@' + (it.handle || ''))}</span><i aria-hidden="true">·</i><span>${esc(it.role)}</span></b>`;
+  const sub = isVouch(it) ? `<span class="q-rate r${rateClass(it.rating)}">${Math.round(+it.rating || 0)}★</span> ${esc((it.text || '').slice(0, 90))}`
+    : `${esc(it.server)}${it.members ? ` · ${Number(it.members).toLocaleString()} members` : ''}`;
   return `<li class="q-item" role="option" data-key="${esc(it.key)}" aria-selected="${state.sel === it.key}">
     <input type="checkbox" aria-label="Select" data-check ${state.checked.has(it.key) ? 'checked' : ''}>
-    ${lead}
-    <div class="q-main"><b>${title}</b><span>${sub}</span></div>
-    <div class="q-side"><time>${ago(it.submittedAt || it.createdAt)}</time>${warn ? '<i class="dot" title="Has warning signs"></i>' : ''}</div>
+    <span class="q-lead">${lead}</span>
+    <div class="q-main">${who}<span class="q-sub">${sub}</span></div>
+    <div class="q-side"><time datetime="${esc(when(it))}">${ago(when(it))}</time>
+      <span class="q-meta">${flags ? `<span class="q-flag" title="${plural(flags, 'warning sign', 'warning signs')}"><svg><use href="#i-flag"/></svg>${flags}</span>` : ''}<span class="q-kind">${isVouch(it) ? 'Vouch' : 'Role'}</span></span></div>
   </li>`;
 }
+const rateClass = (n) => { const k = Math.round(+n || 0); return k <= 2 ? 'low' : k === 3 ? 'mid' : 'high'; };
 
-function renderQueue() {
+/** Redraws the inbox; `anim` is 'in' (picked a row) or 'next' (moved on after a decision) for the detail pane. */
+function renderQueue(anim = null) {
   const list = items();
-  if (!list.some((i) => i.key === state.sel)) state.sel = list[0]?.key || null;
-  $('qList').innerHTML = list.map(queueRow).join('') || '';
+  if (state.sel && !allItems().some((i) => i.key === state.sel)) state.sel = null;
+  if (!state.sel || !list.some((i) => i.key === state.sel)) state.sel = list[0]?.key || null;
+  for (const b of $('qTabs').children) b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
+  renderList();
+  renderDetail(anim);
+  $('inbox').classList.toggle('detail-open', !!state.detailOpen && !!current());
+}
+function renderList() {
+  const list = items();
+  const total = allItems().length;
+  $('qList').innerHTML = list.map(queueRow).join('')
+    || `<li class="q-none">${total ? 'Nothing matches your search.' : `No ${state.tab === 'all' ? 'reviews' : state.tab} waiting.`}</li>`;
   $('checkAll').checked = list.length > 0 && list.every((i) => state.checked.has(i.key));
   $('checkAll').disabled = !list.length;
-  document.querySelector('.q-list-wrap').hidden = !list.length;
   renderBulk();
-  renderDetail();
 }
-
 function renderBulk() {
-  const n = [...state.checked].filter((k) => items().some((i) => i.key === k)).length;
+  const n = [...state.checked].filter((k) => allItems().some((i) => i.key === k)).length;
   $('bulk').hidden = n === 0;
   $('bulkCount').textContent = `${n} selected`;
 }
+function markSelected() {
+  for (const li of $('qList').children) {
+    const on = li.dataset.key === state.sel;
+    li.setAttribute('aria-selected', String(on));
+    if (on) { li.classList.remove('lit'); void li.offsetWidth; li.classList.add('lit'); }
+  }
+}
 
-function detailRole(it) {
-  return `<header class="d-head">${mono(it.server)}<div>
-      <h2>${esc(it.role)} at ${esc(it.server)}</h2>
-      <p>${esc(it.displayName || '')}${it.handle ? ` · ${cardLink(it.handle)}` : ' · no published card yet'}</p></div></header>
-    <div class="d-body">
-      <dl class="facts">
-        <div><dt>Server</dt><dd>${esc(it.server)}</dd></div>
-        <div><dt>Role</dt><dd>${esc(it.role)}</dd></div>
-        <div><dt>Members</dt><dd>${it.members ? Number(it.members).toLocaleString() : '–'}</dd></div>
-        <div><dt>From</dt><dd>${esc(fmtMonth(it.start) || '–')}</dd></div>
-        <div><dt>Until</dt><dd>${it.end ? esc(fmtMonth(it.end)) : 'Present'}</dd></div>
-        <div><dt>Length</dt><dd>${esc(months(it.start, it.end) || '–')}</dd></div>
-      </dl>
-      ${it.summary ? `<div class="quote">${esc(it.summary)}</div>` : ''}
-      <p class="meta">Submitted ${date(it.submittedAt)}. Check it with the server's owner or admins, its public staff list, or proof the member sends.</p>
-    </div>`;
+function person(label, name, handle, avatarHtml, extra = '') {
+  return `<div class="person">${avatarHtml}<div><small>${label}</small><b>${esc(name || 'Unknown')}</b>
+    <span>${handle ? cardLink(handle) : extra || 'no public card'}</span></div></div>`;
 }
 
 function detailVouch(it) {
   const c = it.context || {};
-  const flags = (c.flags || []).map((f) => `<div class="flag"><svg><use href="#i-warn"/></svg>${esc(f)}</div>`).join('');
-  return `<header class="d-head">${avatar(it.authorAvatar, it.authorName)}<div>
-      <h2>${esc(it.authorName)} vouched for ${esc(it.targetName || '@' + it.targetHandle)}</h2>
-      <p>${it.authorHandle ? cardLink(it.authorHandle) : (it.authorUsername ? `@${esc(it.authorUsername)} (no card)` : 'no card')} → ${cardLink(it.targetHandle)}</p></div></header>
-    <div class="d-body">
-      <dl class="facts">
-        <div><dt>Rating</dt><dd>${stars(it.rating)}</dd></div>
-        <div><dt>Written</dt><dd>${date(it.createdAt)}</dd></div>
-        <div><dt>Discord account</dt><dd>${c.discordAgeDays != null ? plural(c.discordAgeDays, 'day', 'days') + ' old' : '–'}</dd></div>
-        <div><dt>On StaffCard</dt><dd>${c.staffcardAgeDays != null ? plural(c.staffcardAgeDays, 'day', 'days') : 'Never signed in'}</dd></div>
-        <div><dt>Sent from</dt><dd>${it.source === 'discord' ? 'Discord bot' : 'Website'}</dd></div>
-        <div><dt>Waiting from them</dt><dd>${c.pendingFromAuthor || 1}</dd></div>
-      </dl>
-      <div class="quote">${esc(it.text)}</div>
-      <div class="flags">${flags || '<p class="clean"><svg><use href="#i-check"/></svg>No warning signs</p>'}</div>
+  const k = Math.max(0, Math.min(5, Math.round(+it.rating || 0)));
+  const flags = c.flags || [];
+  const long = (it.text || '').length > 420;
+  return `
+    <div class="people">
+      ${person('From', it.authorName, it.authorHandle, avatar(it.authorAvatar, it.authorName), it.authorUsername ? `@${esc(it.authorUsername)} · no card` : '')}
+      <span class="people-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      ${person('For', it.targetName, it.targetHandle, mono(it.targetName || it.targetHandle))}
+    </div>
+    <figure class="glass${long ? ' long' : ''}" id="glass">
+      <blockquote>${esc(it.text)}</blockquote>
+      <span class="glass-sweep" aria-hidden="true"></span>
+      <svg class="glass-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+    </figure>
+    <div class="rating r${rateClass(k)}" aria-label="Rated ${k} out of 5"><span class="rating-stars">${'★'.repeat(k)}<i>${'★'.repeat(5 - k)}</i></span><b>${k}.0</b><span>out of 5</span></div>
+    <div class="context">
+      <span class="ctx"><small>Discord account</small><b>${c.discordAgeDays != null ? ageText(c.discordAgeDays) : '–'}</b></span>
+      <span class="ctx"><small>On StaffCard</small><b>${c.staffcardAgeDays != null ? ageText(c.staffcardAgeDays) : 'Never signed in'}</b></span>
+      <span class="ctx"><small>Sent from</small><b>${it.source === 'discord' ? 'Discord' : 'Website'}</b></span>
+      ${flags.length ? flags.map((f) => `<span class="flag-chip"><svg><use href="#i-flag"/></svg>${esc(f)}</span>`).join('') : '<span class="clear-chip"><svg><use href="#i-check"/></svg>No warning signs</span>'}
+    </div>`;
+}
+const ageText = (d) => (d < 1 ? 'Today' : d < 60 ? plural(d, 'day', 'days') : d < 730 ? `${Math.floor(d / 30)} months` : `${Math.floor(d / 365)} years`);
+
+function detailRole(it) {
+  const length = months(it.start, it.end);
+  return `
+    <div class="people">
+      ${person('Member', it.displayName, it.handle, mono(it.displayName || it.handle))}
+      <span class="people-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="person">${mono(it.server)}<div><small>Server</small><b>${esc(it.server)}</b><span>${it.members ? `${Number(it.members).toLocaleString()} members` : 'Member count not given'}</span></div></div>
+    </div>
+    <figure class="glass" id="glass">
+      <p class="glass-title">${esc(it.role)}</p>
+      <blockquote>${it.summary ? esc(it.summary) : '<span class="muted">No description given.</span>'}</blockquote>
+      <span class="glass-sweep" aria-hidden="true"></span>
+      <svg class="glass-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+    </figure>
+    <div class="context">
+      <span class="ctx"><small>From</small><b>${esc(fmtMonth(it.start) || '–')}</b></span>
+      <span class="ctx"><small>Until</small><b>${it.end ? esc(fmtMonth(it.end)) : 'Present'}</b></span>
+      ${length ? `<span class="ctx"><small>Length</small><b>${esc(length)}</b></span>` : ''}
     </div>`;
 }
 
-function renderDetail() {
-  const it = items().find((i) => i.key === state.sel);
+function renderDetail(anim = null) {
+  const it = current();
   const el = $('qDetail');
   if (!it) {
-    el.innerHTML = `<div class="empty"><svg><use href="#i-check"/></svg><b>All caught up</b>No ${state.view === 'roles' ? 'roles' : 'vouches'} waiting for review.</div>`;
+    const total = allItems().length;
+    el.innerHTML = `<div class="cleared${anim ? ' dt-in' : ''}"><span class="cleared-mark"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+      <b>${total ? 'Pick a review' : 'Queue cleared'}</b><p>${total ? 'Choose an item on the left.' : 'Nothing is waiting. New vouches and roles show up here.'}</p></div>`;
     return;
   }
-  const kind = it.kind === 'role' ? 'roles' : 'vouches';
+  const kind = isVouch(it) ? 'vouch' : 'role';
   const note = state.notes.get(it.key) || '';
-  el.innerHTML = (it.kind === 'role' ? detailRole(it) : detailVouch(it)) + `
-    <div class="decide">
-      <div class="reasons">${REASONS[kind].map((r) => `<button type="button" data-reason="${esc(r)}" aria-pressed="${note === r}">${esc(r)}</button>`).join('')}</div>
-      <div class="decide-row">
-        <input id="note" maxlength="300" placeholder="Note to the member (optional, shown when rejected)" value="${esc(note)}">
-        <button type="button" class="btn danger" data-decide="reject"><svg><use href="#i-x"/></svg>Reject</button>
-        <button type="button" class="btn ok" data-decide="approve"><svg><use href="#i-check"/></svg>Approve</button>
-      </div>
+  const rejecting = state.mode === 'reject';
+  el.innerHTML = `
+    <div class="dt${anim === 'next' ? ' dt-next' : anim ? ' dt-in' : ''}">
+      <header class="dt-top">
+        <button type="button" class="dt-back" data-back><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Queue</button>
+        <span class="kind-pill ${kind}">${kind === 'vouch' ? 'Vouch' : 'Staff role'}</span>
+        <time>${ago(when(it))} ago · ${date(when(it))}</time>
+        <button type="button" class="btn ghost sm crit-btn" data-criteria aria-expanded="${!!state.criteria}">Criteria</button>
+      </header>
+      <div class="criteria" ${state.criteria ? '' : 'hidden'}><b>${kind === 'vouch' ? 'Approve a vouch when' : 'Verify a role when'}</b><ul>${CRITERIA[kind].map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>
+      <div class="dt-body">${kind === 'vouch' ? detailVouch(it) : detailRole(it)}</div>
+      <footer class="decide${rejecting ? ' rejecting' : ''}" id="decide">
+        <div class="reasons" ${rejecting ? '' : 'hidden'}>${REASONS[kind === 'vouch' ? 'vouches' : 'roles'].map((r) => `<button type="button" data-reason="${esc(r)}" aria-pressed="${note === r}">${esc(r)}</button>`).join('')}</div>
+        <div class="decide-row">
+          <input id="note" maxlength="300" placeholder="${rejecting ? 'Tell them what to fix (sent with the rejection)' : 'Note (optional)'}" value="${esc(note)}" aria-label="Note">
+          ${rejecting ? '<button type="button" class="btn ghost" data-cancel>Cancel</button>' : ''}
+          <button type="button" class="btn reject-btn" data-decide="reject">${rejecting ? 'Confirm reject' : 'Reject'}</button>
+          ${rejecting ? '' : `<button type="button" class="btn gloss" data-decide="approve"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>${kind === 'vouch' ? 'Approve vouch' : 'Verify role'}</button>`}
+        </div>
+        <p class="decide-msg" id="decideMsg" role="status" hidden></p>
+      </footer>
     </div>`;
+}
+
+function setBusy(on) { for (const b of document.querySelectorAll('#decide button')) b.disabled = on; }
+function decideMsg(text, kind) {
+  const m = $('decideMsg'); if (!m) return;
+  m.hidden = !text; m.textContent = text || ''; m.className = `decide-msg ${kind || ''}`;
 }
 
 async function decide(decision) {
-  const it = items().find((i) => i.key === state.sel);
+  const it = current();
   if (!it || state.busy) return;
-  state.busy = true;
+  if (decision === 'reject' && state.mode !== 'reject') { // first press shows the reasons
+    state.mode = 'reject'; renderDetail(); $('note')?.focus(); return;
+  }
+  state.busy = true; setBusy(true); decideMsg('');
   const note = $('note')?.value.trim() || '';
-  for (const b of document.querySelectorAll('[data-decide]')) b.disabled = true;
   try {
     await api('review', { key: it.key, decision, note });
-    removeKeys([it.key]);
-    toast(decision === 'approve' ? 'Approved. They got a notification.' : 'Rejected. They got a notification.');
   } catch (e) {
-    if (e.status === 409) removeKeys([it.key]);
-    fail(e);
-  } finally { state.busy = false; renderQueue(); }
+    state.busy = false; setBusy(false);
+    if (e.status === 409) { // someone else already handled it
+      decideMsg(`${e.message} Moving on.`, 'warn');
+      await wait(900); removeKeys([it.key]); state.mode = null; renderQueue('next');
+      return;
+    }
+    decideMsg(`${e.message} Nothing was saved. Try again.`, 'bad');
+    return;
+  }
+  // Saved: show it, then move to the next one.
+  if (decision === 'approve') {
+    $('glass')?.classList.add('is-approved');
+    decideMsg(isVouch(it) ? 'Approved. It\'s on their card now.' : 'Verified. The badge is on their card now.', 'ok');
+    await wait(520);
+  } else {
+    $('decide')?.classList.add('is-rejected');
+    decideMsg(`Rejected. ${isVouch(it) ? it.authorName || 'The author' : it.displayName || 'The member'} gets a notification.`, 'warn');
+    await wait(560);
+  }
+  removeKeys([it.key]);
+  state.mode = null; state.busy = false;
+  renderQueue('next');
 }
 
 function removeKeys(keys) {
   const list = items();
   const idx = list.findIndex((i) => i.key === state.sel);
   const gone = new Set(keys);
-  const next = list.slice(idx + 1).find((i) => !gone.has(i.key)) || list.slice(0, idx).reverse().find((i) => !gone.has(i.key));
+  const next = list.slice(idx + 1).find((i) => !gone.has(i.key)) || list.slice(0, Math.max(0, idx)).reverse().find((i) => !gone.has(i.key));
   state.queue.roles = state.queue.roles.filter((i) => !gone.has(i.key));
   state.queue.vouches = state.queue.vouches.filter((i) => !gone.has(i.key));
   for (const k of keys) { state.checked.delete(k); state.notes.delete(k); }
   state.sel = next?.key || null;
-  setCount('roles', state.queue.roles.length); setCount('vouches', state.queue.vouches.length);
+  if (!state.sel) state.detailOpen = false;
+  updateCounts();
 }
 
+function select(key, { open = true } = {}) {
+  if (state.busy) return;
+  const changed = key !== state.sel;
+  state.sel = key; state.mode = null;
+  if (open && matchMedia('(max-width: 820px)').matches) state.detailOpen = true;
+  markSelected();
+  if (changed || state.detailOpen) renderDetail('in');
+  $('inbox').classList.toggle('detail-open', !!state.detailOpen);
+}
 function move(step) {
   const list = items(); if (!list.length) return;
   const i = Math.max(0, Math.min(list.length - 1, list.findIndex((x) => x.key === state.sel) + step));
-  state.sel = list[i].key; renderQueue();
+  select(list[i].key, { open: false });
   document.querySelector(`.q-item[data-key="${CSS.escape(state.sel)}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
+$('qTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b || state.busy) return;
+  state.tab = b.dataset.tab; state.mode = null; renderQueue('in');
+});
+$('qSearch').addEventListener('input', (e) => { state.search = e.target.value; renderQueue(); });
+$('qSort').addEventListener('change', (e) => { state.sort = e.target.value; renderQueue(); });
 $('qList').addEventListener('click', (e) => {
   const li = e.target.closest('.q-item'); if (!li) return;
   if (e.target.matches('[data-check]')) {
@@ -263,22 +388,29 @@ $('qList').addEventListener('click', (e) => {
     renderBulk(); $('checkAll').checked = items().every((i) => state.checked.has(i.key));
     return;
   }
-  state.sel = li.dataset.key; renderQueue();
+  select(li.dataset.key);
 });
 $('checkAll').addEventListener('change', (e) => {
   for (const i of items()) if (e.target.checked) state.checked.add(i.key); else state.checked.delete(i.key);
-  renderQueue();
+  renderList();
 });
 $('qDetail').addEventListener('click', (e) => {
+  if (e.target.closest('[data-back]')) { state.detailOpen = false; $('inbox').classList.remove('detail-open'); return; }
+  if (e.target.closest('[data-criteria]')) { state.criteria = !state.criteria; renderDetail(); return; }
+  if (e.target.closest('[data-cancel]')) { state.mode = null; renderDetail(); return; }
   const r = e.target.closest('[data-reason]');
-  if (r) { const n = $('note'); n.value = n.value === r.dataset.reason ? '' : r.dataset.reason; state.notes.set(state.sel, n.value); renderDetail(); return; }
+  if (r) { const n = $('note'); n.value = n.value === r.dataset.reason ? '' : r.dataset.reason; state.notes.set(state.sel, n.value);
+    for (const b of document.querySelectorAll('[data-reason]')) b.setAttribute('aria-pressed', String(b.dataset.reason === n.value)); return; }
   const d = e.target.closest('[data-decide]');
   if (d) decide(d.dataset.decide);
 });
 $('qDetail').addEventListener('input', (e) => { if (e.target.id === 'note') state.notes.set(state.sel, e.target.value); });
+$('qDetail').addEventListener('keydown', (e) => {
+  if (e.target.id === 'note' && e.key === 'Enter' && state.mode === 'reject') { e.preventDefault(); decide('reject'); }
+});
 $('bulk').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-bulk]'); if (!b) return;
-  const keys = [...state.checked].filter((k) => items().some((i) => i.key === k));
+  const keys = [...state.checked].filter((k) => allItems().some((i) => i.key === k));
   const decision = b.dataset.bulk;
   if (!await ask({ title: `${decision === 'approve' ? 'Approve' : 'Reject'} ${plural(keys.length, 'item', 'items')}?`, text: 'Everyone gets a notification.', ok: decision === 'approve' ? 'Approve all' : 'Reject all', danger: decision === 'reject' })) return;
   try {
@@ -287,17 +419,21 @@ $('bulk').addEventListener('click', async (e) => {
     $('bulkNote').value = '';
     toast(`${r.done} done.`);
   } catch (ex) { fail(ex); }
-  renderQueue();
+  renderQueue('next');
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('drawer').hidden) { location.hash = 'accounts'; return; }
-  if ((state.view !== 'roles' && state.view !== 'vouches') || typing() || e.metaKey || e.ctrlKey || e.altKey || $('ask').open) return;
+  if (state.view !== 'queue' || e.metaKey || e.ctrlKey || e.altKey || $('ask').open) return;
+  if (e.key === 'Escape' && state.mode === 'reject') { state.mode = null; renderDetail(); return; }
+  if (e.key === 'Escape' && state.detailOpen) { state.detailOpen = false; $('inbox').classList.remove('detail-open'); return; }
+  if (typing()) return;
   const k = e.key.toLowerCase();
   if (k === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
   else if (k === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
   else if (k === 'a') decide('approve');
   else if (k === 'r') decide('reject');
-  else if (k === 'x' && state.sel) { if (state.checked.has(state.sel)) state.checked.delete(state.sel); else state.checked.add(state.sel); renderQueue(); }
+  else if (k === '/') { e.preventDefault(); $('qSearch').focus(); }
+  else if (k === 'x' && state.sel) { if (state.checked.has(state.sel)) state.checked.delete(state.sel); else state.checked.add(state.sel); renderList(); }
 });
 
 /* ---------------- all vouches ---------------- */
@@ -602,7 +738,7 @@ const LOADERS = { 'all-vouches': loadAllVouches, accounts: loadAccounts, reports
 $('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); });
 $('reload').addEventListener('click', async () => {
   const b = $('reload'); b.disabled = true;
-  try { if (state.view === 'roles' || state.view === 'vouches') await loadQueue(); else await LOADERS[state.view]?.(); toast('Up to date.'); }
+  try { if (state.view === 'queue') await loadQueue(); else await LOADERS[state.view]?.(); toast('Up to date.'); }
   catch (e) { fail(e); } finally { b.disabled = false; }
 });
 $('menuBtn').addEventListener('click', () => { const open = $('side').classList.toggle('open'); $('menuBtn').setAttribute('aria-expanded', String(open)); });
