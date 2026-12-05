@@ -444,7 +444,6 @@ function syncChrome() {
   document.querySelector('.cover-presets').hidden = radio('coverKind') !== 'gradient';
   $('coverImage').hidden = radio('coverKind') !== 'image';
   $('accent').disabled = !$('accentOn').checked;
-  document.querySelector('[data-opt="frame"]').classList.toggle('muted', !!radio('decoration'));
   updateCrops();
 }
 const changed = () => {
