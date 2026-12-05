@@ -15,6 +15,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { AVAILABILITY, cardColors, cleanAppearance, mainRole } from '../public/js/shared.mjs';
 import { isStaff } from './review.mjs';
+import { withDetails } from './queue-details.mjs';
 import { SECURITY_HEADERS, avatarUrl, env, fail, json, loadAccount, randomToken, siteConfig, store, urlFor } from './server.mjs';
 import { withAuthors } from './vouch-authors.mjs';
 import { findTarget, submitVouch } from './vouch.mjs';
@@ -133,9 +134,9 @@ export default async (req, context) => {
 
   /* ---- review queue (staff) ---- */
   if (action === 'queue' && method === 'GET') {
-    const items = await s.list('queue/');
+    const items = await s.list('queue/', { limit: 5000 });
     const link = (v) => ({ ...v, url: v.handle || v.targetHandle ? urlFor(v.handle || v.targetHandle, req) : null });
-    return json({ items: items.map((i) => ({ key: i.key, ...link(i.value) })) });
+    return json({ items: await withDetails(items.map((i) => ({ key: i.key, ...link(i.value) })), req) });
   }
   // Decisions are made only on the website dashboard (/admin/), never through the bot.
   if (action === 'review') return fail(403, 'Reviews happen on the StaffCard dashboard.');

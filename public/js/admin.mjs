@@ -167,20 +167,27 @@ function updateCounts() {
   setCount('vouches', v); setCount('roles', r);
 }
 
+/** The server's uploaded logo, or a coloured monogram of its name. */
+const serverLogo = (it, cls = '') => `<span class="slogo-wrap ${cls}" style="--h:${hue(it.server)}"><span class="mono-av">${esc(initials(it.server))}</span>${it.logoUrl
+  ? `<img class="slogo" src="${esc(it.logoUrl)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
+const img = (url, cls) => `<img class="${cls}" src="${esc(url || '/img/default-avatar.png')}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='/img/default-avatar.png'">`;
+
 function queueRow(it) {
   const flags = flagsOf(it).length;
-  const lead = isVouch(it) ? avatar(it.authorAvatar, it.authorName) : mono(it.server);
+  const lead = isVouch(it)
+    ? `${avatar(it.authorAvatar, it.authorName)}${it.target?.avatar ? img(it.target.avatar, 'q-sub-av') : ''}`
+    : `${serverLogo(it)}${it.owner?.avatar ? img(it.owner.avatar, 'q-sub-av') : ''}`;
   const who = isVouch(it)
     ? `<b><span>${esc(it.authorName || 'Someone')}</span><i aria-hidden="true">→</i><span>${esc(it.targetName || '@' + (it.targetHandle || ''))}</span></b>`
-    : `<b><span>${esc(it.displayName || '@' + (it.handle || ''))}</span><i aria-hidden="true">·</i><span>${esc(it.role)}</span></b>`;
+    : `<b><span>${esc(it.role)}</span><i aria-hidden="true">·</i><span>${esc(it.server)}</span></b>`;
   const sub = isVouch(it) ? `<span class="q-rate r${rateClass(it.rating)}">${Math.round(+it.rating || 0)}★</span> ${esc((it.text || '').slice(0, 90))}`
-    : `${esc(it.server)}${it.members ? ` · ${Number(it.members).toLocaleString()} members` : ''}`;
+    : `${esc(it.owner?.name || it.displayName || '')}${it.handle ? ` · @${esc(it.handle)}` : ''}`;
   return `<li class="q-item" role="option" data-key="${esc(it.key)}" aria-selected="${state.sel === it.key}">
     <input type="checkbox" aria-label="Select" data-check ${state.checked.has(it.key) ? 'checked' : ''}>
     <span class="q-lead">${lead}</span>
     <div class="q-main">${who}<span class="q-sub">${sub}</span></div>
     <div class="q-side"><time datetime="${esc(when(it))}">${ago(when(it))}</time>
-      <span class="q-meta">${flags ? `<span class="q-flag" title="${plural(flags, 'warning sign', 'warning signs')}"><svg><use href="#i-flag"/></svg>${flags}</span>` : ''}<span class="q-kind">${isVouch(it) ? 'Vouch' : 'Role'}</span></span></div>
+      ${flags ? `<span class="q-flag" title="${plural(flags, 'warning sign', 'warning signs')}"><svg><use href="#i-flag"/></svg>${flags}</span>` : ''}</div>
   </li>`;
 }
 const rateClass = (n) => { const k = Math.round(+n || 0); return k <= 2 ? 'low' : k === 3 ? 'mid' : 'high'; };
@@ -216,9 +223,68 @@ function markSelected() {
   }
 }
 
-function person(label, name, handle, avatarHtml, extra = '') {
-  return `<div class="person">${avatarHtml}<div><small>${label}</small><b>${esc(name || 'Unknown')}</b>
-    <span>${handle ? cardLink(handle) : extra || 'no public card'}</span></div></div>`;
+const ageText = (d) => (d < 1 ? 'Today' : d < 60 ? plural(d, 'day', 'days') : d < 730 ? `${Math.floor(d / 30)} months` : `${Math.floor(d / 365)} years`);
+const sinceText = (iso) => { const t = Date.parse(iso); return t ? ageText(Math.floor((Date.now() - t) / 864e5)) : '–'; };
+const fact = (label, value, cls = '') => `<div class="fact ${cls}"><dt>${label}</dt><dd>${value}</dd></div>`;
+const ROLE_STATE = { verified: ['ok', 'Verified'], in_review: ['warn', 'In review'], rejected: ['bad', 'Not verified'], none: ['', 'Not submitted'] };
+
+/** A person card: avatar, names, where to find them, and a few facts. */
+function personCard(label, p, { fallbackName, fallbackAvatar, extraFacts = '' } = {}) {
+  const name = p?.name || fallbackName || 'Unknown';
+  const sub = [p?.handle ? `@${esc(p.handle)}` : '', p?.username ? `Discord: ${esc(p.username)}` : ''].filter(Boolean).join(' · ') || 'No StaffCard yet';
+  return `<article class="pcard">
+    <header>${img(p?.avatar || fallbackAvatar, 'pcard-av')}
+      <div><small>${label}</small><b>${esc(name)}</b><span>${sub}</span></div>
+      ${p?.url ? `<a class="icon-btn" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open card" aria-label="Open ${esc(name)}'s card"><svg><use href="#i-ext"/></svg></a>` : ''}
+    </header>
+    <dl class="facts-row">
+      ${p?.discordAgeDays != null ? fact('Discord account', ageText(p.discordAgeDays), p.discordAgeDays < 30 ? 'warn' : '') : ''}
+      ${p?.joinedAt ? fact('On StaffCard', sinceText(p.joinedAt)) : fact('On StaffCard', 'Never signed in', 'warn')}
+      ${p?.totalRoles != null ? fact('Verified roles', `${p.verifiedRoles}/${p.totalRoles}`) : ''}
+      ${p?.vouches != null ? fact('Vouches', p.vouches) : ''}
+      ${extraFacts}
+    </dl>
+  </article>`;
+}
+
+function detailRole(it) {
+  const o = it.owner || {};
+  const length = months(it.start, it.end);
+  const others = (it.otherRoles || []).map((r) => {
+    const [cls, label] = ROLE_STATE[r.state] || ROLE_STATE.none;
+    return `<li><div><b>${esc(r.role)}</b> at ${esc(r.server)}<span>${esc(fmtMonth(r.start) || '?')} – ${r.end ? esc(fmtMonth(r.end)) : 'Present'}</span></div><span class="badge ${cls}">${label}</span></li>`;
+  }).join('');
+  return `
+    <section class="case-hero" style="--h:${hue(it.server)}">
+      ${it.logoUrl ? `<div class="hero-bg" style="background-image:url('${esc(it.logoUrl)}')" aria-hidden="true"></div>` : '<div class="hero-bg tint" aria-hidden="true"></div>'}
+      <div class="hero-in">
+        ${serverLogo(it, 'hero-logo')}
+        <div class="hero-txt"><small>Server</small><h2>${esc(it.server)}</h2>
+          <div class="hero-meta"><span class="hpill role">${esc(it.role)}</span>
+            <span class="hpill">${it.members ? `${Number(it.members).toLocaleString()} members` : 'Member count not given'}</span>
+            <span class="hpill">${esc(fmtMonth(it.start) || '?')} – ${it.end ? esc(fmtMonth(it.end)) : 'Present'}</span></div></div>
+        ${it.lookupUrl ? `<a class="btn ghost sm hero-look" href="${esc(it.lookupUrl)}" target="_blank" rel="noopener">Look up server<svg><use href="#i-ext"/></svg></a>` : ''}
+      </div>
+    </section>
+    <div class="case-grid">
+      ${personCard('Member', o, { fallbackName: it.displayName })}
+      <article class="pcard">
+        <header><span class="pcard-icon"><svg><use href="#i-role"/></svg></span><div><small>The role</small><b>${esc(it.role)}</b><span>${esc(it.server)}</span></div></header>
+        <dl class="facts-row">
+          ${fact('From', esc(fmtMonth(it.start) || '–'))}
+          ${fact('Until', it.end ? esc(fmtMonth(it.end)) : 'Present')}
+          ${fact('Length', esc(length || '–'))}
+          ${fact('Members', it.members ? Number(it.members).toLocaleString() : '–')}
+        </dl>
+      </article>
+    </div>
+    <figure class="glass" id="glass">
+      <p class="glass-title">What they did</p>
+      <blockquote>${it.summary ? esc(it.summary) : '<span class="muted">No description given.</span>'}</blockquote>
+      <span class="glass-sweep" aria-hidden="true"></span>
+      <svg class="glass-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+    </figure>
+    ${others ? `<section class="others"><h3>Their other roles</h3><ul>${others}</ul></section>` : ''}`;
 }
 
 function detailVouch(it) {
@@ -226,45 +292,29 @@ function detailVouch(it) {
   const k = Math.max(0, Math.min(5, Math.round(+it.rating || 0)));
   const flags = c.flags || [];
   const long = (it.text || '').length > 420;
+  const t = it.target || {};
+  const author = { name: it.authorName, handle: it.authorHandle, username: it.authorUsername, avatar: it.authorAvatar,
+    discordAgeDays: c.discordAgeDays, joinedAt: c.staffcardAgeDays != null ? new Date(Date.now() - c.staffcardAgeDays * 864e5).toISOString() : null,
+    url: it.authorHandle ? `/u/${encodeURIComponent(it.authorHandle)}` : null };
   return `
-    <div class="people">
-      ${person('From', it.authorName, it.authorHandle, avatar(it.authorAvatar, it.authorName), it.authorUsername ? `@${esc(it.authorUsername)} · no card` : '')}
-      <span class="people-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-      ${person('For', it.targetName, it.targetHandle, mono(it.targetName || it.targetHandle))}
-    </div>
+    <section class="case-hero vouch r${rateClass(k)}">
+      <div class="hero-bg tint" aria-hidden="true"></div>
+      <div class="hero-in">
+        <div class="duo">${img(it.authorAvatar, 'duo-av')}<span class="duo-arrow"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>${img(t.avatar, 'duo-av')}</div>
+        <div class="hero-txt"><small>Vouch</small><h2>${esc(it.authorName || 'Someone')} → ${esc(it.targetName || t.name || '@' + it.targetHandle)}</h2>
+          <div class="hero-meta"><span class="hpill rating"><span class="rating-stars">${'★'.repeat(k)}<i>${'★'.repeat(5 - k)}</i></span><b>${k}.0</b></span>
+            <span class="hpill">${it.source === 'discord' ? 'Sent from Discord' : 'Sent from the website'}</span></div></div>
+      </div>
+    </section>
     <figure class="glass${long ? ' long' : ''}" id="glass">
       <blockquote>${esc(it.text)}</blockquote>
       <span class="glass-sweep" aria-hidden="true"></span>
       <svg class="glass-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
     </figure>
-    <div class="rating r${rateClass(k)}" aria-label="Rated ${k} out of 5"><span class="rating-stars">${'★'.repeat(k)}<i>${'★'.repeat(5 - k)}</i></span><b>${k}.0</b><span>out of 5</span></div>
-    <div class="context">
-      <span class="ctx"><small>Discord account</small><b>${c.discordAgeDays != null ? ageText(c.discordAgeDays) : '–'}</b></span>
-      <span class="ctx"><small>On StaffCard</small><b>${c.staffcardAgeDays != null ? ageText(c.staffcardAgeDays) : 'Never signed in'}</b></span>
-      <span class="ctx"><small>Sent from</small><b>${it.source === 'discord' ? 'Discord' : 'Website'}</b></span>
-      ${flags.length ? flags.map((f) => `<span class="flag-chip"><svg><use href="#i-flag"/></svg>${esc(f)}</span>`).join('') : '<span class="clear-chip"><svg><use href="#i-check"/></svg>No warning signs</span>'}
-    </div>`;
-}
-const ageText = (d) => (d < 1 ? 'Today' : d < 60 ? plural(d, 'day', 'days') : d < 730 ? `${Math.floor(d / 30)} months` : `${Math.floor(d / 365)} years`);
-
-function detailRole(it) {
-  const length = months(it.start, it.end);
-  return `
-    <div class="people">
-      ${person('Member', it.displayName, it.handle, mono(it.displayName || it.handle))}
-      <span class="people-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-      <div class="person">${mono(it.server)}<div><small>Server</small><b>${esc(it.server)}</b><span>${it.members ? `${Number(it.members).toLocaleString()} members` : 'Member count not given'}</span></div></div>
-    </div>
-    <figure class="glass" id="glass">
-      <p class="glass-title">${esc(it.role)}</p>
-      <blockquote>${it.summary ? esc(it.summary) : '<span class="muted">No description given.</span>'}</blockquote>
-      <span class="glass-sweep" aria-hidden="true"></span>
-      <svg class="glass-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-    </figure>
-    <div class="context">
-      <span class="ctx"><small>From</small><b>${esc(fmtMonth(it.start) || '–')}</b></span>
-      <span class="ctx"><small>Until</small><b>${it.end ? esc(fmtMonth(it.end)) : 'Present'}</b></span>
-      ${length ? `<span class="ctx"><small>Length</small><b>${esc(length)}</b></span>` : ''}
+    <div class="context">${flags.length ? flags.map((f) => `<span class="flag-chip"><svg><use href="#i-flag"/></svg>${esc(f)}</span>`).join('') : '<span class="clear-chip"><svg><use href="#i-check"/></svg>No warning signs</span>'}</div>
+    <div class="case-grid">
+      ${personCard('Written by', author, { extraFacts: fact('Waiting from them', c.pendingFromAuthor || 1, (c.pendingFromAuthor || 0) >= 3 ? 'warn' : '') })}
+      ${personCard('For', t, { fallbackName: it.targetName })}
     </div>`;
 }
 
@@ -274,7 +324,7 @@ function renderDetail(anim = null) {
   if (!it) {
     const total = items().length;
     el.innerHTML = `<div class="cleared${anim ? ' dt-in' : ''}"><span class="cleared-mark"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
-      <b>${total ? 'Pick a review' : 'Queue cleared'}</b><p>${total ? 'Choose an item on the left.' : `No ${state.tab === 'roles' ? 'roles' : 'vouches'} waiting. New ones show up here.`}</p></div>`;
+      <b>${total ? 'Pick a review' : 'Queue cleared'}</b><p>${total ? 'Choose an item on the left.' : `No ${state.tab === 'roles' ? 'roles' : 'vouches'} waiting. New ones show up here and get posted in the staff Discord.`}</p></div>`;
     return;
   }
   const kind = isVouch(it) ? 'vouch' : 'role';
@@ -285,7 +335,7 @@ function renderDetail(anim = null) {
       <header class="dt-top">
         <button type="button" class="dt-back" data-back><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Queue</button>
         <span class="kind-pill ${kind}">${kind === 'vouch' ? 'Vouch' : 'Staff role'}</span>
-        <time>${ago(when(it))} ago · ${date(when(it))}</time>
+        <time>Submitted ${ago(when(it))} ago · ${date(when(it))}</time>
         <button type="button" class="btn ghost sm crit-btn" data-criteria aria-expanded="${!!state.criteria}">Criteria</button>
       </header>
       <div class="criteria" ${state.criteria ? '' : 'hidden'}><b>${kind === 'vouch' ? 'Approve a vouch when' : 'Verify a role when'}</b><ul>${CRITERIA[kind].map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>
@@ -295,7 +345,7 @@ function renderDetail(anim = null) {
         <div class="decide-row">
           <input id="note" maxlength="300" placeholder="${rejecting ? 'Tell them what to fix (sent with the rejection)' : 'Note (optional)'}" value="${esc(note)}" aria-label="Note">
           ${rejecting ? '<button type="button" class="btn ghost" data-cancel>Cancel</button>' : ''}
-          <button type="button" class="btn reject-btn" data-decide="reject">${rejecting ? 'Confirm reject' : 'Reject'}</button>
+          <button type="button" class="btn reject-btn" data-decide="reject"><svg><use href="#i-x"/></svg>${rejecting ? 'Confirm reject' : 'Reject'}</button>
           ${rejecting ? '' : `<button type="button" class="btn gloss" data-decide="approve"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>${kind === 'vouch' ? 'Approve vouch' : 'Verify role'}</button>`}
         </div>
         <p class="decide-msg" id="decideMsg" role="status" hidden></p>
@@ -747,7 +797,7 @@ function gate(title, text, action = '') {
   let me;
   try { me = await api('me'); }
   catch (e) {
-    if (e.status === 401) return gate('StaffCard admin', 'Sign in with the Discord account that has your StaffCard team role.', '<a class="btn" href="/api/auth/login?next=/admin/">Sign in with Discord</a>');
+    if (e.status === 401) return gate('StaffCard Team', 'Sign in with the Discord account that has your StaffCard team role.', '<a class="btn discord" href="/api/auth/login?next=/admin/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.3 5.3A16.5 16.5 0 0 0 15.2 4l-.5 1a15.3 15.3 0 0 0-5.4 0L8.8 4a16.4 16.4 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.8 16.7a16.6 16.6 0 0 0 5 2.5l1.1-1.7a10.7 10.7 0 0 1-1.7-.8l.4-.3a11.8 11.8 0 0 0 10.8 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.5 16.5 0 0 0 5-2.5c.5-4.3-.8-8.1-2.9-11.4ZM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>Continue with Discord</a><small class="gate-fine">Only for the StaffCard Verification Team and admins.</small>');
     if (e.status === 403) return gate('No access', 'This page is only for the StaffCard team.', '<a class="btn ghost" href="/">Back to StaffCard</a>');
     return gate("Couldn't load the dashboard", 'Check your connection and try again.', '<button type="button" class="btn ghost" onclick="location.reload()">Try again</button>');
   }

@@ -27,6 +27,7 @@ import { notify } from './notify.mjs';
 import { needFor, perms } from './perms.mjs';
 import { REPORT_REASONS } from './report.mjs';
 import { deleteAccount } from './delete-account.mjs';
+import { withDetails } from './queue-details.mjs';
 import { decide } from './review.mjs';
 import { avatarUrl, fail, json, loadAccount, ownerOfHandle, randomToken, sameOrigin, sessionUser, siteConfig, store, urlFor } from './server.mjs';
 
@@ -97,8 +98,8 @@ export default async (req, context) => {
   if (action === 'queue' && req.method === 'GET') {
     const items = await s.list('queue/', { limit: 5000 });
     const withLink = (v) => ({ ...v, url: v.handle || v.targetHandle ? urlFor(v.handle || v.targetHandle, req) : null });
-    const roles = p.verify ? items.filter((i) => i.value.kind === 'role').map((i) => ({ key: i.key, ...withLink(i.value) })) : [];
-    const vouches = p.verify ? await vouchContext(items.filter((i) => i.value.kind === 'vouch').map((i) => ({ key: i.key, ...withLink(i.value) })), s) : [];
+    const roles = p.verify ? await withDetails(items.filter((i) => i.value.kind === 'role').map((i) => ({ key: i.key, ...withLink(i.value) })), req) : [];
+    const vouches = p.verify ? await withDetails(await vouchContext(items.filter((i) => i.value.kind === 'vouch').map((i) => ({ key: i.key, ...withLink(i.value) })), s), req) : [];
     return json({ roles, vouches, origin: siteConfig(req).origin });
   }
 

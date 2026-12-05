@@ -402,3 +402,82 @@ textarea{resize:vertical;min-height:64px}
 #aTable{min-width:600px}
 #aTable .num{white-space:normal;line-height:1.35}
 .table col.c-roles{width:190px}
+
+/* ===================== review case (v2) ===================== */
+.slogo-wrap{position:relative;display:inline-grid;flex:none;width:34px;height:34px}
+.slogo-wrap .mono-av{width:100%;height:100%}
+.slogo-wrap .slogo{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;object-fit:cover;background:var(--raised)}
+.q-lead{position:relative;display:inline-grid}
+.q-lead .q-sub-av{position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--panel)}
+.q-flag{margin-top:2px}
+
+.case-hero{position:relative;overflow:hidden;border-radius:16px;border:1px solid rgba(190,170,255,.14);isolation:isolate;flex-shrink:0}
+.hero-bg{position:absolute;inset:-30px;z-index:-1;background-size:cover;background-position:center;filter:blur(34px) saturate(1.4);opacity:.55;transform:scale(1.1)}
+.hero-bg.tint{filter:none;opacity:1;background:radial-gradient(120% 140% at 0% 0%,hsl(var(--h,262) 70% 45% / .45),transparent 55%),linear-gradient(160deg,rgba(64,44,110,.6),rgba(20,14,34,.9))}
+.case-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(13,10,19,.15),rgba(13,10,19,.7))}
+.case-hero.vouch.rhigh .hero-bg.tint{background:radial-gradient(120% 140% at 0% 0%,rgba(67,211,154,.22),transparent 55%),linear-gradient(160deg,rgba(64,44,110,.6),rgba(20,14,34,.9))}
+.case-hero.vouch.rmid .hero-bg.tint{background:radial-gradient(120% 140% at 0% 0%,rgba(242,196,109,.22),transparent 55%),linear-gradient(160deg,rgba(64,44,110,.6),rgba(20,14,34,.9))}
+.case-hero.vouch.rlow .hero-bg.tint{background:radial-gradient(120% 140% at 0% 0%,rgba(255,122,107,.24),transparent 55%),linear-gradient(160deg,rgba(64,44,110,.6),rgba(20,14,34,.9))}
+.hero-in{display:flex;align-items:center;gap:18px;padding:22px}
+.hero-logo{width:76px;height:76px}
+.hero-logo .mono-av,.hero-logo .slogo{border-radius:20px;font-size:24px;box-shadow:0 12px 30px -10px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.12)}
+.hero-txt{flex:1;min-width:0}
+.hero-txt small{font:500 10.5px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:rgba(236,232,250,.6)}
+.hero-txt h2{font:700 26px/1.15 var(--head);letter-spacing:-.02em;margin:2px 0 10px;overflow-wrap:anywhere}
+.hero-meta{display:flex;flex-wrap:wrap;gap:6px}
+.hpill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#e6e1f7}
+.hpill.role{background:rgba(139,108,255,.28);border-color:rgba(190,170,255,.4);color:#fff}
+.hpill.rating .rating-stars{font-size:13px;letter-spacing:1px}
+.hpill.rating b{font:600 12.5px var(--mono)}
+.case-hero.rlow .hpill.rating{color:#ff9d91}.case-hero.rmid .hpill.rating{color:#f6d08a}.case-hero.rhigh .hpill.rating{color:#7fe0b6}
+.hero-look{align-self:flex-start;background:rgba(0,0,0,.3)}
+.hero-look svg{width:14px;height:14px}
+.duo{display:flex;align-items:center;gap:6px;flex:none}
+.duo-av{width:58px;height:58px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 3px rgba(13,10,19,.7),0 10px 24px -10px rgba(0,0,0,.9)}
+.duo-arrow svg{width:18px;height:18px;color:rgba(236,232,250,.6)}
+
+.case-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex-shrink:0}
+.pcard{border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--line);padding:14px;display:grid;gap:12px;min-width:0}
+.pcard header{display:flex;align-items:center;gap:12px;min-width:0}
+.pcard header div{display:grid;flex:1;min-width:0}
+.pcard small{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--faint)}
+.pcard b{font:600 16px var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard header span{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard-av{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none;background:var(--raised)}
+.pcard-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;flex:none;background:var(--accent-soft);color:#cdbfff}
+.pcard-icon svg{width:22px;height:22px}
+.facts-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
+.fact{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.22);min-width:0}
+.fact dt{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+.fact dd{margin:2px 0 0;font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.fact.warn{background:var(--warn-soft)}.fact.warn dd{color:var(--warn)}
+
+.others h3{font:500 10.5px var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--faint);margin:0 0 8px}
+.others ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.others li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:13.5px}
+.others li div{min-width:0}
+.others li span:not(.badge){display:block;font-size:12px;color:var(--faint)}
+.dt-top time{font-size:12px}
+.reject-btn svg{width:15px;height:15px}
+
+@container (max-width:620px){
+  .case-grid{grid-template-columns:1fr}
+  .hero-in{flex-wrap:wrap;padding:18px}
+  .hero-look{align-self:auto}
+  .hero-logo{width:60px;height:60px}
+  .hero-txt h2{font-size:21px}
+  .duo-av{width:46px;height:46px}
+}
+
+/* ===================== sign-in ===================== */
+.gate{background:radial-gradient(700px 420px at 50% 20%,rgba(124,77,255,.22),transparent 65%)}
+.gate-card{width:min(400px,100%);padding:34px 30px 28px;border-radius:22px;text-align:center;
+  background:linear-gradient(160deg,rgba(46,32,78,.7),rgba(18,13,28,.92));border:1px solid rgba(190,170,255,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 40px 80px -30px rgba(0,0,0,.9);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.gate-card img{filter:drop-shadow(0 10px 24px rgba(124,77,255,.55))}
+.gate-card h1{font:700 24px var(--head);letter-spacing:-.02em;margin-top:4px}
+.gate-card p{font-size:14px;line-height:1.55}
+.btn.discord{width:100%;height:46px;font-size:15px;color:#fff;border:1px solid rgba(255,255,255,.18);
+  background:linear-gradient(180deg,#6f7cf5,#5865f2 55%,#4752c4);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 28px -12px rgba(88,101,242,.9)}
+.btn.discord svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.gate-fine{display:block;margin-top:14px;font-size:12px;color:var(--faint)}

@@ -52,6 +52,17 @@ test('setup', async () => {
   await makeCard('900', 'boss', 'Boss');
 });
 
+test('the queue carries the member and server details reviewers need', async () => {
+  const q = (await adm('queue')).body;
+  const r = q.roles.find((x) => x.handle === 'nova');
+  assert.equal(r.owner.handle, 'nova');
+  assert.equal(r.owner.name, 'Nova');
+  assert.ok(r.owner.avatar.startsWith('http'));
+  assert.equal(r.owner.totalRoles, 1);
+  assert.deepEqual(r.otherRoles, []);
+  assert.match(r.lookupUrl, /disboard\.org\/search\?keyword=Emberfall/);
+});
+
 test('only admins see all vouches and accounts', async () => {
   for (const a of ['all-vouches', 'accounts', 'account?id=500']) {
     assert.equal((await adm(a, { id: '902' })).status, 403, a);

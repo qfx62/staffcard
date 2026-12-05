@@ -16,7 +16,7 @@ from ..api import ApiError, api
 from ..config import config
 from ..db import db
 from ..errors import report
-from ..render import fmt_date
+from ..render import fmt_date, fmt_duration, fmt_members, role_months
 from ..ui import DANGER, MUTED, SUCCESS, VIOLET, WARNING, Card, link_button, quote, safe, stars
 
 log = logging.getLogger("staffcard.review")
@@ -24,7 +24,23 @@ OUTCOME = {"approve": ("✅", "Approved", SUCCESS), "reject": ("✕", "Rejected"
 
 
 def dashboard_url(key: str | None = None) -> str:
+    """The team dashboard (staffcard.me/admin/ forwards to admin.staffcard.me, keeping the #item)."""
     return f"{config.site}/admin/" + (f"#{urlquote(key, safe='')}" if key else "")
+
+
+def _when(item: dict[str, Any]) -> str:
+    start, end = item.get("start"), item.get("end")
+    span = " – ".join(x for x in (fmt_date(start), fmt_date(end) if end else ("Present" if start else "")) if x)
+    length = fmt_duration(role_months(start, end))
+    return " · ".join(x for x in (span, length) if x)
+
+
+def _age(days: Any) -> str:
+    try:
+        d = int(days)
+    except (TypeError, ValueError):
+        return ""
+    return "today" if d < 1 else f"{d} days" if d < 60 else f"{d // 30} months" if d < 730 else f"{d // 365} years"
 
 
 def item_view(item: dict[str, Any], *, ping_role: int | None = None, outcome: str | None = None,
@@ -34,18 +50,33 @@ def item_view(item: dict[str, Any], *, ping_role: int | None = None, outcome: st
     color = OUTCOME[outcome][2] if outcome else (VIOLET if is_role else WARNING)
     view = Card(color=color, timeout=None)
     if ping_role and not outcome:
-        view.text(f"<@&{ping_role}> new {'role' if is_role else 'vouch'} to review")
+        view.text(f"<@&{ping_role}> · new {'staff role' if is_role else 'vouch'} to review")
+    links = []
     if is_role:
-        when = " – ".join(x for x in (fmt_date(item.get("start")), fmt_date(item.get("end")) if item.get("end") else "Present") if x)
-        handle = " · @" + item["handle"] if item.get("handle") else ""
-        view.text(f"-# 💼 ROLE TO VERIFY\n## {safe(item.get('role'), 40)} at {safe(item.get('server'), 40)}\n"
-                  f"**{safe(item.get('displayName'), 40)}**{handle}\n-# {when}")
+        owner = item.get("owner") or {}
+        members = fmt_members(item.get("members"))
+        server_line = f"**{safe(item.get('server'), 60)}**" + (f" · {members} members" if members else "")
+        view.section(f"-# 💼 STAFF ROLE TO VERIFY\n## {safe(item.get('role'), 60)}\n{server_line}\n-# {_when(item) or 'No dates given'}",
+                     thumbnail=item.get("logoUrl") or owner.get("avatar"))
+        who = safe(owner.get("name") or item.get("displayName"), 60)
+        handle = f" · @{item['handle']}" if item.get("handle") else ""
+        user = f" · Discord: {safe(owner['username'], 40)}" if owner.get("username") else ""
+        facts = " · ".join(x for x in (
+            f"Discord account {_age(owner.get('discordAgeDays'))}" if owner.get("discordAgeDays") is not None else "",
+            f"{owner.get('verifiedRoles', 0)}/{owner.get('totalRoles', 0)} roles verified" if owner.get("totalRoles") is not None else "",
+            f"{owner.get('vouches', 0)} vouches" if owner.get("vouches") is not None else "") if x)
+        view.section(f"**Member**\n{who}{handle}{user}" + (f"\n-# {facts}" if facts else ""), thumbnail=owner.get("avatar") if item.get("logoUrl") else None)
         if item.get("summary"):
             view.text(quote(item["summary"], 240))
+        links.append(link_button("Look up server", item["lookupUrl"], "🔎") if item.get("lookupUrl") else None)
     else:
-        source = "   ·   from Discord" if item.get("source") == "discord" else ""
-        view.text(f"-# 💬 VOUCH TO REVIEW\n## {safe(item.get('authorName'), 40)} → {safe(item.get('targetName'), 40)}\n"
-                  f"{stars(item.get('rating'))}{source}")
+        target = item.get("target") or {}
+        source = " · sent from Discord" if item.get("source") == "discord" else ""
+        rating = int(item.get("rating") or 0)
+        author = safe(item.get("authorName"), 40)
+        handle = f"@{item['authorHandle']}" if item.get("authorHandle") else (f"Discord: {safe(item['authorUsername'], 40)}" if item.get("authorUsername") else "no StaffCard")
+        view.section(f"-# 💬 VOUCH TO REVIEW\n## {author} → {safe(item.get('targetName') or target.get('name'), 40)}\n"
+                     f"{stars(rating)} **{rating}.0**{source}\n-# By {handle}", thumbnail=item.get("authorAvatar") or target.get("avatar"))
         if item.get("text"):
             view.text(quote(item["text"], 500))
     view.divider()
@@ -55,9 +86,8 @@ def item_view(item: dict[str, Any], *, ping_role: int | None = None, outcome: st
         view.text(f"**{icon} {label}**{by}" + (f"\n-# {safe(note, 200)}" if note else ""))
         view.row(link_button("Open card", item["url"], "🪪") if item.get("url") else None)
     else:
-        view.text("-# Approve or reject this on the StaffCard dashboard.")
         view.row(link_button("Review on dashboard", dashboard_url(item.get("key")), "🧾"),
-                 link_button("Open card", item["url"], "🪪") if item.get("url") else None)
+                 link_button("Open card", item["url"], "🪪") if item.get("url") else None, *links)
     return view
 
 
@@ -93,14 +123,19 @@ class Review(commands.Cog):
         self.sync.cancel()
 
     def review_channel(self) -> discord.TextChannel | None:
-        if not config.staff_guild_id:
-            return None
-        channel_id = db.settings(config.staff_guild_id).get("review_channel")
+        """The channel set with /setup in the staff server, otherwise the default review channel."""
+        channel_id = (db.settings(config.staff_guild_id).get("review_channel") if config.staff_guild_id else None) or config.review_channel_id
         channel = self.bot.get_channel(channel_id) if channel_id else None
         return channel if isinstance(channel, discord.TextChannel) else None
 
     def ping_role(self) -> int | None:
-        return db.settings(config.staff_guild_id).get("reviewer_role") if config.staff_guild_id else None
+        """The reviewer role set with /setup, otherwise the Verification Team role if it exists in the review channel's server."""
+        if config.staff_guild_id and (role := db.settings(config.staff_guild_id).get("reviewer_role")):
+            return role
+        channel = self.review_channel()
+        if channel and config.reviewer_role_id and channel.guild.get_role(config.reviewer_role_id):
+            return config.reviewer_role_id
+        return None
 
     @tasks.loop(seconds=60)
     async def sync(self) -> None:
