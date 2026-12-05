@@ -13,7 +13,7 @@
 //   listrate/{id}           daily limit for new listings
 import { AVAILABILITY, cardColors } from '../public/js/shared.mjs';
 import { emit } from './events.mjs';
-import { avatarUrl, fail, json, loadAccount, randomToken, sameOrigin, sessionUser, siteConfig, store } from './server.mjs';
+import { avatarUrl, env, fail, json, loadAccount, randomToken, sameOrigin, sessionUser, siteConfig, store } from './server.mjs';
 
 export const LISTING_ROLES = ['Moderator', 'Admin', 'Helper', 'Support', 'Developer', 'Bot developer', 'Event manager',
   'Community manager', 'Partner manager', 'Designer', 'Content creator', 'Other'];
@@ -42,14 +42,32 @@ export function inviteCode(raw) {
   return m ? m[1] : null;
 }
 
-/** Asks Discord about an invite (public endpoint, no key needed). */
-export async function lookupInvite(code) {
-  if (typeof globalThis.__staffcardInvite === 'function') return globalThis.__staffcardInvite(code); // tests
+/**
+ * Asks Discord about an invite: { status: 'ok', data } | { status: 'unknown' } (no such invite) | { status: 'error' }
+ * (Discord didn't answer, e.g. rate limits on shared hosting addresses). Sent with the bot's token when there is one,
+ * because Discord limits anonymous requests from cloud servers much harder.
+ */
+export async function fetchInvite(code) {
+  if (typeof globalThis.__staffcardInvite === 'function') { // tests
+    const d = await globalThis.__staffcardInvite(code);
+    return d ? { status: 'ok', data: d } : { status: 'unknown' };
+  }
+  const headers = { 'user-agent': 'DiscordBot (https://staffcard.me, 1.0)' };
+  const token = env('DISCORD_BOT_TOKEN');
+  if (token) headers.authorization = `Bot ${token}`;
   try {
-    const r = await fetch(`https://discord.com/api/v10/invites/${encodeURIComponent(code)}?with_counts=true&with_expiration=true`);
-    if (!r.ok) return null;
-    return await r.json();
-  } catch { return null; }
+    const r = await fetch(`https://discord.com/api/v10/invites/${encodeURIComponent(code)}?with_counts=true&with_expiration=true`, { headers });
+    if (r.ok) return { status: 'ok', data: await r.json() };
+    if (r.status === 404) return { status: 'unknown' };
+    console.warn(`discord invite lookup ${code}: HTTP ${r.status}`);
+    return { status: 'error' };
+  } catch (e) { console.warn(`discord invite lookup ${code}: ${e.message}`); return { status: 'error' }; }
+}
+
+/** The invite's details, or null when it doesn't exist or Discord didn't answer. */
+export async function lookupInvite(code) {
+  const r = await fetchInvite(code);
+  return r.status === 'ok' ? r.data : null;
 }
 
 /** What the public sees of a listing. */
