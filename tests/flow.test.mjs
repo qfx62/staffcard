@@ -19,6 +19,9 @@ globalThis.__staffcardTestStore = {
   },
   async lastKey(prefix) { return [...mem.keys()].filter((k) => k.startsWith(prefix)).sort().pop() || null; },
 };
+// Discord invites, as Discord would answer them (no network in tests).
+globalThis.__staffcardInvite = async (code) => (code === 'good'
+  ? { guild: { id: '1234567890123456789', name: 'Emberfall SMP', icon: 'a'.repeat(32) }, approximate_member_count: 41200 } : null);
 process.env.SESSION_SECRET = 'test-secret-'.padEnd(48, 'x');
 
 const { sessionCookie } = await import('../server/server.mjs');
@@ -115,7 +118,7 @@ test('claim -> edit -> publish -> public page', async () => {
 
   const saved = await account(req('/api/profile', { method: 'PUT', id: A, body: { content: {
     displayName: 'nova', headline: 'Moderator', availability: 'open', specialties: ['Moderation'],
-    roles: [{ id: 'rrole0001', server: 'Emberfall SMP', role: 'Admin', start: '2026-06', members: 41000 }],
+    roles: [{ id: 'rrole0001', server: 'Emberfall SMP', role: 'Admin', start: '2026-06', members: 41000, invite: 'good' }],
     links: [{ label: 'Site', url: 'https://example.com' }],
   } } }));
   assert.equal(saved.status, 200);
@@ -149,7 +152,7 @@ test('onboarding creates the first draft and claims the handle in one step', asy
   const post = (id, body) => account(req('/api/onboarding', { method: 'POST', id, body }));
   const good = {
     intent: 'staff', specialties: ['Moderation', 'Events'], availability: 'paid',
-    role: { server: 'Kraken Network', role: 'Moderator', start: '2026-02', end: '' },
+    role: { server: 'Kraken Network', role: 'Moderator', start: '2026-02', end: '', invite: 'discord.gg/good' },
     displayName: 'Ember', headline: 'Moderator', handle: 'Ember',
   };
 
@@ -214,7 +217,7 @@ test('roles go to review, staff decide, edits re-open review', async () => {
   process.env.STAFF_DISCORD_IDS = STAFF;
   seedUser(R, 'roley'); seedUser(STAFF, 'boss');
   const base = { intent: 'staff', specialties: ['Moderation'], availability: 'open', displayName: 'Roley', handle: 'roley',
-    role: { server: 'Emberfall SMP', role: 'Admin', start: '2026-06', end: '' } };
+    role: { server: 'Emberfall SMP', role: 'Admin', start: '2026-06', end: '', invite: 'https://discord.gg/good' } };
   const me = await (await account(req('/api/onboarding', { method: 'POST', id: R, body: base }))).json();
   const roleId = me.content.roles[0].id;
   assert.equal(me.verification.roles[roleId], 'in_review', 'new role is in review straight away');

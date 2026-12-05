@@ -2,7 +2,7 @@
 // the Verification Team gets the role and vouch queues, admins get everything (see server/perms.mjs).
 // The page may run on admin.staffcard.me with <base href="https://staffcard.me/">: every relative link and API call
 // goes to the main site, so fetches send the login cookie with credentials: 'include'. Never use href="#…" here.
-import { esc, fmtMonth } from './shared.mjs?v=20';
+import { esc, fmtMonth } from './shared.mjs?v=21';
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = {
@@ -75,7 +75,7 @@ const stars = (n) => { const k = Math.max(0, Math.min(5, Math.round(+n || 0))); 
 const hue = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const initials = (s) => String(s || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const mono = (s) => `<span class="mono-av" style="--h:${hue(s)}">${esc(initials(s))}</span>`;
-const avatar = (url, name, cls = 'av') => (url ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='/img/default-avatar.png'">` : mono(name));
+const avatar = (url, name, cls = 'av') => `<img class="${cls}" src="${esc(url || '/img/default-avatar.png')}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='/img/default-avatar.png'">`;
 const cardLink = (handle, label) => (handle ? `<a href="/u/${encodeURIComponent(handle)}" target="_blank" rel="noopener">${esc(label || '@' + handle)}</a>` : esc(label || 'no card'));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const months = (start, end) => {
@@ -168,8 +168,8 @@ function updateCounts() {
 }
 
 /** The server's uploaded logo, or a coloured monogram of its name. */
-const serverLogo = (it, cls = '') => `<span class="slogo-wrap ${cls}" style="--h:${hue(it.server)}"><span class="mono-av">${esc(initials(it.server))}</span>${it.logoUrl
-  ? `<img class="slogo" src="${esc(it.logoUrl)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
+const serverLogo = (it, cls = '') => `<span class="slogo-wrap ${cls}"><span class="srv-glyph" aria-hidden="true"><svg><use href="#i-server"/></svg></span>${it.logoUrl
+  ? `<img class="slogo" src="${esc(it.logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
 const img = (url, cls) => `<img class="${cls}" src="${esc(url || '/img/default-avatar.png')}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='/img/default-avatar.png'">`;
 
 function queueRow(it) {
@@ -255,7 +255,7 @@ function detailRole(it) {
     return `<li><div><b>${esc(r.role)}</b> at ${esc(r.server)}<span>${esc(fmtMonth(r.start) || '?')} – ${r.end ? esc(fmtMonth(r.end)) : 'Present'}</span></div><span class="badge ${cls}">${label}</span></li>`;
   }).join('');
   return `
-    <section class="case-hero" style="--h:${hue(it.server)}">
+    <section class="case-hero">
       ${it.logoUrl ? `<div class="hero-bg" style="background-image:url('${esc(it.logoUrl)}')" aria-hidden="true"></div>` : '<div class="hero-bg tint" aria-hidden="true"></div>'}
       <div class="hero-in">
         ${serverLogo(it, 'hero-logo')}
@@ -263,9 +263,14 @@ function detailRole(it) {
           <div class="hero-meta"><span class="hpill role">${esc(it.role)}</span>
             <span class="hpill">${it.members ? `${Number(it.members).toLocaleString()} members` : 'Member count not given'}</span>
             <span class="hpill">${esc(fmtMonth(it.start) || '?')} – ${it.end ? esc(fmtMonth(it.end)) : 'Present'}</span></div></div>
-        ${it.lookupUrl ? `<a class="btn ghost sm hero-look" href="${esc(it.lookupUrl)}" target="_blank" rel="noopener">Look up server<svg><use href="#i-ext"/></svg></a>` : ''}
+        ${it.inviteUrl ? `<a class="btn gloss sm hero-look" href="${esc(it.inviteUrl)}" target="_blank" rel="noopener">Join server<svg><use href="#i-ext"/></svg></a>`
+          : it.lookupUrl ? `<a class="btn ghost sm hero-look" href="${esc(it.lookupUrl)}" target="_blank" rel="noopener">Look up server<svg><use href="#i-ext"/></svg></a>` : ''}
       </div>
     </section>
+    ${it.inviteUrl ? `<div class="invite-row ${it.nameMismatch ? 'warn' : ''}"><svg><use href="#i-${it.nameMismatch ? 'warn' : 'check'}"/></svg>
+        <span>Invite <a href="${esc(it.inviteUrl)}" target="_blank" rel="noopener">discord.gg/${esc(it.invite)}</a> leads to <b>${esc(it.guildName || 'a server')}</b>${it.nameMismatch ? `, not "${esc(it.server)}". Check that it's the same server.` : '.'}</span>
+        ${it.guildId ? `<span class="mono">ID ${esc(it.guildId)}</span>` : ''}</div>`
+      : '<div class="invite-row warn"><svg><use href="#i-warn"/></svg><span>No invite. This role was added before invites were required. Ask the member for one, or look the server up.</span></div>'}
     <div class="case-grid">
       ${personCard('Member', o, { fallbackName: it.displayName })}
       <article class="pcard">

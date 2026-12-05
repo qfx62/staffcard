@@ -44,6 +44,7 @@ export async function syncRoles(acc, content) {
       kind: 'role', ownerId: id, roleId: r.id, handle: acc.user.handle || null,
       displayName: content.displayName, server: r.server, role: r.role, start: r.start, end: r.end,
       members: r.members, summary: r.summary, submittedAt: now,
+      invite: r.invite || null, guildId: r.guildId || null, guildName: r.guildName || null, guildIcon: r.guildIcon || null,
     }));
   }
   for (const roleId of Object.keys(v.roles)) {

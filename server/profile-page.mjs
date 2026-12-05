@@ -33,7 +33,7 @@ ${ld ? `<script type="application/ld+json">${ldJson(ld)}</script>` : ''}
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=25">
+<link rel="stylesheet" href="/css/app.css?v=26">
 ${sky ? `<script type="importmap">{"imports":{"three":"/vendor/three@0.143.0/build/three.module.js","three/examples/jsm/":"/vendor/three@0.143.0/examples/jsm/"}}</script>` : ''}
 </head>
 <body class="app${sky ? ' has-sky' : ''}">

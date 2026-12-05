@@ -1,5 +1,5 @@
 // Explore page: servers looking for staff, and staff cards. Spotlight (paid, gold) comes first.
-import { esc, toast, wireAvatarFallback } from './shared.mjs?v=20';
+import { esc, toast, wireAvatarFallback } from './shared.mjs?v=21';
 
 const $ = (id) => document.getElementById(id);
 let tab = new URLSearchParams(location.search).get('tab') === 'staff' ? 'staff' : 'servers';

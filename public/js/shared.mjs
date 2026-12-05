@@ -124,6 +124,12 @@ export function cleanContent(input = {}) {
       members: Number.isFinite(+r?.members) && +r.members > 0 ? Math.min(Math.round(+r.members), 50_000_000) : null,
       summary: str(r?.summary, LIMITS.summary),
       logo: /^l[a-z0-9]{10,30}$/.test(r?.logo || '') ? r.logo : null, // uploaded server logo (see server/server-logo.mjs)
+      // Invite to the server (code only). The server's real details are filled in by StaffCard from Discord
+      // (server/role-invites.mjs); whatever a browser sends for them is replaced on save.
+      invite: inviteCodeOf(r?.invite),
+      guildId: /^\d{15,25}$/.test(r?.guildId || '') ? r.guildId : null,
+      guildName: r?.guildName ? str(r.guildName, 100) : null,
+      guildIcon: /^(a_)?[a-f0-9]{32}$/.test(r?.guildIcon || '') ? r.guildIcon : null,
     };
     const n = i + 1;
     if (!role.server) errors.push(`Role ${n}: add the server name.`);
@@ -175,7 +181,7 @@ export const SPECIALTY_PRESETS = [
  */
 export function onboardingContent(answers = {}, base = emptyContent()) {
   const role = answers.role && (answers.role.server || answers.role.role || answers.role.start)
-    ? [{ id: answers.role.id || 'rfirst0001', server: answers.role.server, role: answers.role.role, start: answers.role.start, end: answers.role.end || '' }]
+    ? [{ id: answers.role.id || 'rfirst0001', server: answers.role.server, role: answers.role.role, start: answers.role.start, end: answers.role.end || '', invite: answers.role.invite }]
     : [];
   return cleanContent({
     ...base,
@@ -522,7 +528,15 @@ export function fmtDuration(m, { short = false } = {}) {
   return [y ? `${y} yr${y > 1 ? 's' : ''}` : '', mo ? `${mo} mo${mo > 1 ? 's' : ''}` : ''].filter(Boolean).join(' ');
 }
 export const SERVER_LOGO_FALLBACK = '/logo.png';
-const serverLogoUrl = (r) => (r.logoUrl || (r.logo ? `/api/server-logo/${r.logo}` : ''));
+/** discord.gg/abc, discord.com/invite/abc or just abc → "abc" (or null). */
+export function inviteCodeOf(raw) {
+  const m = String(raw || '').trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:discord(?:app)?\.(?:gg|com\/invite)\/)?([a-zA-Z0-9-]{2,40})\/?$/);
+  return m ? m[1] : null;
+}
+/** The server's icon on Discord (from the role's invite), or ''. */
+export const guildIconUrl = (r) => (r?.guildId && r?.guildIcon
+  ? `https://cdn.discordapp.com/icons/${r.guildId}/${r.guildIcon}.${r.guildIcon.startsWith('a_') ? 'gif' : 'png'}?size=128` : '');
+const serverLogoUrl = (r) => (r.logoUrl || (r.logo ? `/api/server-logo/${r.logo}` : '') || guildIconUrl(r));
 /** The server's uploaded logo, or the StaffCard "S" when there isn't one. */
 const monogram = (r) => {
   const url = serverLogoUrl(r);

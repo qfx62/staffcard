@@ -11,6 +11,7 @@ import { deleteAccount } from './delete-account.mjs';
 import { countLikes } from './like.mjs';
 import { perms } from './perms.mjs';
 import { syncRoles } from './review.mjs';
+import { settleRoleInvites } from './role-invites.mjs';
 import { settleLogos } from './server-logo.mjs';
 import { withAuthors } from './vouch-authors.mjs';
 import { emit } from './events.mjs';
@@ -88,6 +89,8 @@ export default async (req) => {
     const { content, errors } = onboardingContent(body, acc.content);
     if (!content.specialties.length) errors.unshift('Pick at least one specialty.');
     if (errors.length) return fail(422, errors[0], { errors });
+    const inviteErrors = await settleRoleInvites(acc.content, content);
+    if (inviteErrors.length) return fail(422, inviteErrors[0], { errors: inviteErrors, field: 'invite' });
 
     const s = store();
     let handle = acc.user.handle;
@@ -119,6 +122,8 @@ export default async (req) => {
       content.avatarVersion = acc.content.avatarVersion || 0;
       if (content.avatar === 'custom' && !content.avatarVersion) content.avatar = 'discord';
       if (errors.length) return fail(422, errors[0], { errors });
+      const inviteErrors = await settleRoleInvites(acc.content, content);
+      if (inviteErrors.length) return fail(422, inviteErrors[0], { errors: inviteErrors });
       await settleLogos(id, acc.content, content);
       // Appearance is stored on its own, so new style options never touch content or URLs.
       let appearance = body.appearance ? cleanAppearance({ ...acc.appearance, ...body.appearance }) : acc.appearance;

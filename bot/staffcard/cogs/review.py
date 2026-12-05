@@ -68,7 +68,15 @@ def item_view(item: dict[str, Any], *, ping_role: int | None = None, outcome: st
         view.section(f"**Member**\n{who}{handle}{user}" + (f"\n-# {facts}" if facts else ""), thumbnail=owner.get("avatar") if item.get("logoUrl") else None)
         if item.get("summary"):
             view.text(quote(item["summary"], 240))
-        links.append(link_button("Look up server", item["lookupUrl"], "🔎") if item.get("lookupUrl") else None)
+        if item.get("inviteUrl"):
+            guild = safe(item.get("guildName") or "a server", 60)
+            mismatch = f"-# ⚠️ That's not the name they typed ({safe(item.get('server'), 40)}). Check it's the same server."
+            warn = ("\n" + mismatch) if item.get("nameMismatch") else ""
+            view.text(f"🔗 Invite leads to **{guild}**" + (f" · ID {item['guildId']}" if item.get("guildId") else "") + warn)
+            links.append(link_button("Join server", item["inviteUrl"], "🔗"))
+        else:
+            view.text("-# ⚠️ No invite: this role was added before invites were required.")
+            links.append(link_button("Look up server", item["lookupUrl"], "🔎") if item.get("lookupUrl") else None)
     else:
         target = item.get("target") or {}
         source = " · sent from Discord" if item.get("source") == "discord" else ""

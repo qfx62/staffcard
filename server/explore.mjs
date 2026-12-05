@@ -43,7 +43,7 @@ export function inviteCode(raw) {
 }
 
 /** Asks Discord about an invite (public endpoint, no key needed). */
-async function lookupInvite(code) {
+export async function lookupInvite(code) {
   if (typeof globalThis.__staffcardInvite === 'function') return globalThis.__staffcardInvite(code); // tests
   try {
     const r = await fetch(`https://discord.com/api/v10/invites/${encodeURIComponent(code)}?with_counts=true&with_expiration=true`);

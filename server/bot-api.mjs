@@ -13,7 +13,7 @@
 //   GET  job?id=                            a job and its applicant count
 //   POST apply {job_id, applicant_discord_id}   one application per person per job
 import { timingSafeEqual } from 'node:crypto';
-import { AVAILABILITY, cardColors, cleanAppearance, mainRole } from '../public/js/shared.mjs';
+import { AVAILABILITY, cardColors, cleanAppearance, guildIconUrl, mainRole } from '../public/js/shared.mjs';
 import { isStaff } from './review.mjs';
 import { withDetails } from './queue-details.mjs';
 import { SECURITY_HEADERS, avatarUrl, env, fail, json, loadAccount, randomToken, siteConfig, store, urlFor } from './server.mjs';
@@ -65,7 +65,7 @@ export function cardSummary(acc, req, withVouchAuthors = null) {
     links: c.links,
     roles: c.roles.map((r) => ({ server: r.server, role: r.role, start: r.start, end: r.end, members: r.members || null,
       summary: r.summary || '', state: states[r.id] || 'none', hasLogo: !!r.logo,
-      logoUrl: `${origin}${r.logo ? `/api/server-logo/${r.logo}` : '/logo.png'}` })),
+      logoUrl: r.logo ? `${origin}/api/server-logo/${r.logo}` : (guildIconUrl(r) || `${origin}/logo.png`) })),
     verifiedRoles: c.roles.filter((r) => states[r.id] === 'verified').length,
     vouches: { count: counted.length, imported: all.length - counted.length, rating,
       recent: ordered(withVouchAuthors || all).slice(0, 3).map(vouchOut),

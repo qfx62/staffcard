@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=25">
+<link rel="stylesheet" href="/css/app.css?v=26">
 </head>
 <body class="dash-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -294,6 +294,11 @@
   <div class="repeat-item role-item">
     <header><em></em><span class="role-state"></span><button type="button" class="remove" data-sfx="close">Remove</button></header>
     <p class="role-note" hidden></p>
+    <div class="field invite-field">
+      <span>Server invite <small>so our team can check this role</small></span>
+      <input class="input" data-k="invite" maxlength="80" placeholder="discord.gg/yourserver" autocomplete="off" spellcheck="false">
+      <p class="invite-status" data-invite-status aria-live="polite"></p>
+    </div>
     <div class="row2">
       <label class="field"><span>Server</span><input class="input" data-k="server" maxlength="40" placeholder="Emberfall SMP"></label>
       <label class="field"><span>Role</span><input class="input" data-k="role" maxlength="40" placeholder="Moderator"></label>
@@ -328,7 +333,7 @@
 import {
   AVAILABILITY, COSMETICS, COVER_PRESETS, DECORATIONS, DEFAULT_THEME, LIMITS, LINK_ICONS, THEMES, VERIFY_STATES,
   cleanAppearance, decorationUrl, cleanContent, detectLinkIcon, esc, linkIconUrl, renderBadgeBlock, toast, wireAvatarFallback, wireTilt,
-} from '/js/shared.mjs?v=20';
+} from '/js/shared.mjs?v=21';
 import { enhanceDateInputs } from '/js/datepicker.mjs';
 import { mountLogoField } from '/js/logo-upload.mjs';
 import { mountBell } from '/js/bell.mjs?v=1';
@@ -384,7 +389,7 @@ function readContent() {
     return {
       id: el.dataset.id, server: g('server').value, role: g('role').value, start: g('start').value,
       end: g('current').checked ? '' : g('end').value, members: g('members').value ? +g('members').value : null, summary: g('summary').value,
-      logo: el.logoField?.get() || null,
+      logo: el.logoField?.get() || null, invite: g('invite').value,
     };
   });
   const links = [...$('links').children].map((el) => ({
@@ -585,11 +590,46 @@ function addRole(r = {}) {
   g('current').addEventListener('change', () => { g('end').disabled = g('current').checked; if (g('current').checked) g('end').value = ''; });
   el.querySelector('.remove').onclick = () => { el.remove(); changed(); };
   el.logoField = mountLogoField(el.querySelector('[data-logo]'), { value: r.logo || null, onChange: changed });
+  wireInvite(el, r);
   enhanceDateInputs(el);
   $('roles').append(el);
   return el;
 }
 $('addRole').onclick = () => { const el = addRole(); el.querySelector('input').focus(); changed(); };
+
+/* Server invite on a role: Discord tells us the real server, which fills in the name and member count. */
+function wireInvite(el, r) {
+  const g = (k) => el.querySelector(`[data-k="${k}"]`);
+  const input = g('invite'), status = el.querySelector('[data-invite-status]');
+  const show = (html, cls) => { status.innerHTML = html; status.className = `invite-status ${cls || ''}`; };
+  const found = (guild) => {
+    show(`${guild.iconUrl ? `<img src="${esc(guild.iconUrl)}" alt="" width="22" height="22">` : '<i class="inv-noicon" aria-hidden="true"></i>'}
+      <b>${esc(guild.name)}</b>${guild.members ? `<span>${Number(guild.members).toLocaleString()} members</span>` : ''}<em>Checked with Discord</em>`, 'ok');
+    if (!g('server').value.trim()) g('server').value = guild.name.slice(0, 40);
+    if (guild.members) { g('members').value = guild.members; g('members').readOnly = true; }
+  };
+  let timer = 0, last = '';
+  const check = async () => {
+    const v = input.value.trim();
+    if (v === last) return;
+    last = v; g('members').readOnly = false;
+    if (!v) { show('Paste an invite that never expires, e.g. discord.gg/yourserver.', ''); return; }
+    show('Checking with Discord…', 'busy');
+    try {
+      const res = await fetch(`/api/server-invite?invite=${encodeURIComponent(v)}`, { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (input.value.trim() !== v) return;
+      if (!res.ok) { show(esc(data.error || 'That invite doesn\'t work.'), 'bad'); return; }
+      found(data.guild);
+    } catch { show('Couldn\'t reach Discord. Try again in a moment.', 'bad'); }
+  };
+  input.addEventListener('input', () => { changed(); clearTimeout(timer); timer = setTimeout(check, 500); });
+  input.addEventListener('blur', check);
+  if (r.invite) {
+    input.value = `discord.gg/${r.invite}`; last = input.value;
+    if (r.guildName) found({ name: r.guildName, members: r.members, iconUrl: r.guildId && r.guildIcon ? `https://cdn.discordapp.com/icons/${r.guildId}/${r.guildIcon}.png?size=64` : '' });
+  } else show(r.id && r.server ? 'Add an invite so our team can check this role. You\'ll need one the next time you change it.' : 'Paste an invite that never expires, e.g. discord.gg/yourserver.', r.server ? 'warn' : '');
+}
 
 /* ---------- links with icons ---------- */
 const ICON_ORDER = ['auto', ...Object.keys(LINK_ICONS)];
@@ -804,7 +844,8 @@ async function save() {
     if (/^Role/.test(errors[0])) show('history'); else if (/^Link/.test(errors[0])) show('card');
     throw new Error(errors[0]);
   }
-  me = await api('PUT', '/api/profile', { content: readContent(), appearance: readLook() });
+  try { me = await api('PUT', '/api/profile', { content: readContent(), appearance: readLook() }); }
+  catch (e) { if (/^Role/.test(e.message)) show('history'); throw e; }
   me.vouches = (await fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => me)).vouches || me.vouches;
   dirty = false;
 }

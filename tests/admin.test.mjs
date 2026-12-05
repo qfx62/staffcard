@@ -43,7 +43,11 @@ async function makeCard(id, handle, name, roles = []) {
   assert.equal((await call(account, '/api/profile', { method: 'POST', id, body: { action: 'publish' } })).status, 200);
 }
 
-const ROLE = { id: 'r1', server: 'Emberfall', role: 'Moderator', start: '2025-01', end: '', members: 5000, summary: 'Handled reports.' };
+const ROLE = { id: 'r1', server: 'Emberfall', role: 'Moderator', start: '2025-01', end: '', members: 5000, summary: 'Handled reports.', invite: 'discord.gg/good' };
+// Discord invites, as Discord would answer them (no network in tests).
+globalThis.__staffcardInvite = async (code) => (code === 'good'
+  ? { guild: { id: '1234567890123456789', name: 'Emberfall SMP', icon: 'a'.repeat(32) }, approximate_member_count: 41200 } : null);
+
 
 test('setup', async () => {
   await makeCard('500', 'nova', 'Nova', [ROLE]);
@@ -60,7 +64,11 @@ test('the queue carries the member and server details reviewers need', async () 
   assert.ok(r.owner.avatar.startsWith('http'));
   assert.equal(r.owner.totalRoles, 1);
   assert.deepEqual(r.otherRoles, []);
-  assert.match(r.lookupUrl, /disboard\.org\/search\?keyword=Emberfall/);
+  assert.equal(r.inviteUrl, 'https://discord.gg/good');
+  assert.equal(r.guildName, 'Emberfall SMP');
+  assert.equal(r.members, 41200, 'member count comes from Discord');
+  assert.match(r.logoUrl, /^https:\/\/cdn\.discordapp\.com\/icons\/1234567890123456789\//);
+  assert.equal(r.lookupUrl, null);
 });
 
 test('only admins see all vouches and accounts', async () => {

@@ -1,5 +1,5 @@
 // Notification bell for signed-in pages. mountBell(container) draws the button and the drop-down.
-import { esc } from './shared.mjs?v=20';
+import { esc } from './shared.mjs?v=21';
 
 const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg>';
 const LOOK = {

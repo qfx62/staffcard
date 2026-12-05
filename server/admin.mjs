@@ -449,7 +449,8 @@ export default async (req, context) => {
         const qk = `queue/role/${id}:${role.id}`;
         if (body.state === 'in_review') {
           await s.setJSON(qk, { kind: 'role', ownerId: id, roleId: role.id, handle, displayName: acc.content.displayName, server: role.server, role: role.role,
-            start: role.start, end: role.end, members: role.members, summary: role.summary, submittedAt: now() });
+            start: role.start, end: role.end, members: role.members, summary: role.summary, submittedAt: now(),
+            invite: role.invite || null, guildId: role.guildId || null, guildName: role.guildName || null, guildIcon: role.guildIcon || null });
         } else {
           await s.delete(qk);
           await notify(id, body.state === 'verified'
