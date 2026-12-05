@@ -505,3 +505,5 @@ textarea{resize:vertical;min-height:64px}
 .slogo-wrap .srv-glyph{position:absolute;inset:0;width:auto;height:auto}
 .slogo-wrap .srv-glyph svg{width:50%;height:50%}
 .hero-logo.slogo-wrap{border-radius:20px}
+.invite-row{flex-wrap:nowrap}
+.invite-row>span:not(.mono){flex:1;min-width:0}
