@@ -52,7 +52,7 @@ export function mountLogoField(box, { value = null, onChange = () => {} } = {}) 
     box.dataset.state = 'empty';
     box.innerHTML = `<button type="button" class="lu-drop" data-sfx="tap">
       <span class="lu-thumb is-default"><img src="/logo.png" alt=""></span>
-      <span class="lu-text"><b>${UP}Upload server logo</b><small>PNG, JPG or WebP. Square works best. Without one, the StaffCard logo is shown.</small></span>
+      <span class="lu-text"><b>${UP}Upload server logo</b><small>PNG, JPG or WebP. Square works best. Without one, the server's Discord icon from your invite is shown.</small></span>
     </button>`;
     box.append(input);
     box.querySelector('.lu-drop').onclick = () => input.click();
