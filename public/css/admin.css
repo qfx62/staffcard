@@ -500,3 +500,8 @@ textarea{resize:vertical;min-height:64px}
   .hero-look{grid-column:1/-1;justify-self:start}
   .vouch .hero-in{grid-template-columns:1fr}
 }
+/* the server symbol fills its box exactly (a % height on the svg alone stretched it to 150px) */
+.slogo-wrap{overflow:hidden;border-radius:10px}
+.slogo-wrap .srv-glyph{position:absolute;inset:0;width:auto;height:auto}
+.slogo-wrap .srv-glyph svg{width:50%;height:50%}
+.hero-logo.slogo-wrap{border-radius:20px}
